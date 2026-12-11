@@ -39,7 +39,7 @@ grid.ColumnDefinitions.ReplaceAll(
 // Customer.Id is a unique and immutable key
 var view = new GridDataView<Customer>(customers, static x => x.Id);
 view.RegisterSort("name", static x => x.Name, StringComparer.CurrentCulture);
-view.RegisterSort("number", static x => x.Number, StringComparer.Ordinal);
+view.RegisterSort("number", static x => x.Number);
 
 grid.ItemsSource = view;
 grid.SelectionMode = GridSelectionMode.MultipleToggle;

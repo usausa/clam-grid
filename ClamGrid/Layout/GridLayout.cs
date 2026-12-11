@@ -34,8 +34,7 @@ internal sealed class GridLayout
 
     public GridRect BodyBounds => new(RowHeaderWidth, HeaderHeight, Math.Max(0, ViewportWidth - RowHeaderWidth), Math.Max(0, ViewportHeight - HeaderHeight));
 
-    // Width of the frozen columns, limited to the body so the scroll area never becomes negative
-    public double FrozenWidth => Math.Min(edges[FrozenColumnCount], BodyBounds.Width);
+    public double FrozenWidth => edges[FrozenColumnCount];
 
     public GridRect FrozenArea => new(RowHeaderWidth, HeaderHeight, FrozenWidth, BodyBounds.Height);
 
@@ -94,7 +93,6 @@ internal sealed class GridLayout
         }
 
         RowCount = rowCount;
-        FrozenColumnCount = Math.Min(frozenColumnCount, columnWidths.Count);
         RowHeight = rowHeight;
         HeaderHeight = headerHeight;
         RowHeaderWidth = rowHeaderWidth;
@@ -107,6 +105,14 @@ internal sealed class GridLayout
             edges[i + 1] = edges[i] + columnWidths[i];
             RequireDimension(edges[i + 1], nameof(columnWidths));
         }
+
+        var frozen = Math.Min(frozenColumnCount, columnWidths.Count);
+        while ((frozen > 0) && (edges[frozen] >= BodyBounds.Width))
+        {
+            frozen--;
+        }
+
+        FrozenColumnCount = frozen;
     }
 
     public bool ScrollTo(double x, double y)

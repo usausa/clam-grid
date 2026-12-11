@@ -1,5 +1,7 @@
 namespace ClamGrid.Tests.Rendering;
 
+using SkiaSharp;
+
 public sealed class GridRendererTests
 {
     [Fact]
@@ -256,7 +258,109 @@ public sealed class GridRendererTests
         Assert.Equal(after, renderer.AutoRowHeight);
     }
 
-    private static GridDataView<Item> CreateView(GridSortOrder[] orders)
+    [Fact]
+    public void IntegerTextCellsAddNoAllocationPerFrame()
+    {
+        // Arrange
+        var items = CreateItems(20);
+        var layout = CreateLayout(items);
+
+        // Act
+        var allocated = MeasureFrameAllocation(Column("a"), layout, items);
+
+        // Assert
+        Assert.Equal(0L, allocated);
+    }
+
+    [Fact]
+    public void DoubleTextCellsAllocateOnlyTheirText()
+    {
+        // Arrange
+        var items = CreateItems(20);
+        var layout = CreateLayout(items);
+        var column = new GridColumn("a", "A", new GridValueAccessor<Item, double>(static x => x.Id));
+        var texts = GridAllocation.Measure((items, layout.VisibleRows), static x =>
+        {
+            for (var row = x.VisibleRows.Start; row < x.VisibleRows.End; row++)
+            {
+                _ = ((double)x.items[row].Id).ToString(CultureInfo.CurrentCulture);
+            }
+        });
+
+        // Act
+        var allocated = MeasureFrameAllocation(column, layout, items);
+
+        // Assert
+        Assert.Equal(texts, allocated);
+    }
+
+    [Fact]
+    public void SampledCellsAreMeasuredWithoutAllocatingPerRow()
+    {
+        // Arrange
+        var items = Enumerable.Range(0, 40).Select(static x => new Item(x % 4)).ToArray();
+        GridColumn[] columns = [Column("a")];
+        using var renderer = new GridRenderer(new GridStyle());
+
+        // Act
+        var few = GridAllocation.Measure((renderer, columns, items), static x => x.renderer.MeasureColumns(x.columns, x.items, 500, 10, null));
+        var many = GridAllocation.Measure((renderer, columns, items), static x => x.renderer.MeasureColumns(x.columns, x.items, 500, 40, null));
+
+        // Assert
+        Assert.Equal(few, many);
+    }
+
+    [Fact]
+    public void AutomaticWidthMeasuresTheConvertedText()
+    {
+        // Arrange
+        using var renderer = new GridRenderer(new GridStyle());
+        var plain = Column("a") with { MinWidth = 0 };
+
+        // Act
+        var widths = renderer.MeasureColumns([plain, plain with { Converter = new MarkConverter() }], [new Item(12)], 1000, 1, null);
+
+        // Assert
+        Assert.True(widths[1] > widths[0]);
+    }
+
+    [Fact]
+    public void CellColorsReceiveTheValueOfTextCells()
+    {
+        // Arrange
+        var values = new List<object?>();
+        var items = CreateItems(3);
+        using var renderer = new GridRenderer(new GridStyle { CellColors = Record });
+        using var bitmap = new SKBitmap(300, 200);
+        using var canvas = new SKCanvas(bitmap);
+
+        // Act
+        renderer.Render(canvas, CreateLayout(items), [Column("a")], items, null, false);
+
+        // Assert
+        Assert.Equal([0, 1, 2], values);
+
+        GridColors Record(GridCellColorContext context)
+        {
+            values.Add(context.Value);
+            return default;
+        }
+    }
+
+    private static Item[] CreateItems(int count) => Enumerable.Range(0, count).Select(static x => new Item(x)).ToArray();
+
+    private static GridLayout CreateLayout(Item[] items) => new([150], items.Length, 40, 0, 0, 300, 200);
+
+    private static long MeasureFrameAllocation(GridColumn column, GridLayout layout, Item[] items)
+    {
+        GridColumn[] columns = [column];
+        using var renderer = new GridRenderer(new GridStyle { ScrollBarVisible = false });
+        using var bitmap = new SKBitmap(300, 200);
+        using var canvas = new SKCanvas(bitmap);
+        return GridAllocation.Measure((renderer, canvas, layout, columns, items), static x => x.renderer.Render(x.canvas, x.layout, x.columns, x.items, null, false));
+    }
+
+    private static GridDataView<Item> CreateView(IEnumerable<GridSortOrder> orders)
     {
         Item[] items = [new(1), new(2)];
         var view = new GridDataView<Item>(items, static x => x.Id);

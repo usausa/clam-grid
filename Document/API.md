@@ -11,7 +11,7 @@
 | `ColumnDefinitions` | `GridColumnCollection` | | | All definitions including hidden columns, declared as XAML content |
 | `ValueAccessors` | `IGridValueAccessorProvider?` | `null` | ✓ | Resolves the accessor of columns declared without one by `Key` |
 | `ColumnStates` | `IReadOnlyList<GridColumnState>` | `[]` | ✓ TwoWay | Visibility, order and saved width of all columns; a dragged width is saved here instead of the definition, the normalized value is written back and `null` restores the defaults including the declared widths |
-| `FrozenColumnCount` | `int` | `0` | ✓ | Leading columns that stay in place while the others scroll |
+| `FrozenColumnCount` | `int` | `0` | ✓ | Leading columns that stay in place while the others scroll; when they do not fit, only the leading columns whose total width is less than the body stay frozen and the value is kept. A negative value throws `ArgumentOutOfRangeException` |
 | `SortOrders` | `IReadOnlyList<GridSortOrder>` | `[]` | ✓ TwoWay | Sort keys and directions; applied to the data view and written back after every sort, an empty list clears the sort and `null` leaves the view unchanged |
 | `SortCycle` | `GridSortCycle` | `AscendingDescending` | ✓ | Direction sequence of repeated header taps; the `None` variants remove the key on the third tap |
 | `EmptyText` | `string?` | `null` | ✓ | Text drawn in the center of the body when there is no row; the headers stay, and `null` or an empty string draws nothing |
@@ -64,15 +64,17 @@
 | `Dispose()` | `void` | Releases the data view subscriptions, timers and native resources |
 
 Scroll requests made before the grid has a size are kept, the latest one is applied by the first layout and the `ScrollIntoView` methods return `true` for them.  
+A row change from the data view other than a reset, or `RefreshRows`, keeps a pan and the inertia going; a tap, long press, column resize or row drag in progress is dropped.  
 
-The grid is used on the UI thread; the members that change it throw `InvalidOperationException` when they are called from another thread and `ObjectDisposedException` after `Dispose()`.  
+The grid is used on the UI thread; the members that change it throw `InvalidOperationException` when they are called from another thread.  
+After `Dispose()`, property changes are ignored and the methods that change the grid throw `ObjectDisposedException`.  
 
 ### 📣 Events
 
 | Name | EventArgs | Description |
 |---|---|---|
-| `CellTapped` | `GridCellEventArgs` | Cell, header or corner tapped; `Handled` suppresses the command and the default action |
-| `CellLongPressed` | `GridCellEventArgs` | Cell or header long pressed |
+| `CellTapped` | `GridCellEventArgs` | Cell, header or corner tapped; `Handled` suppresses the command and the default action. Not raised for the cells of an `IsBoolean` column, where a tap only toggles the value when it is editable |
+| `CellLongPressed` | `GridCellEventArgs` | Cell or header long pressed; not raised for the cells of an `IsBoolean` column |
 | `CellValueChanging` | `GridCellValueEventArgs` | Boolean cell is about to change (cancelable) |
 | `CellValueChanged` | `GridCellValueEventArgs` | Boolean cell changed |
 | `SelectionChanged` | `EventArgs` | Selection changed |
@@ -94,11 +96,11 @@ The grid is used on the UI thread; the members that change it throw `InvalidOper
 | `Header` | `string` | `""` | Header text; line breaks (`&#10;` in XAML) split it into lines that are centered and truncated one by one |
 | `ValueAccessor` | `IGridValueAccessor` | unresolved | Typed getter and optional setter; resolved by `Key` from `ValueAccessors` when omitted |
 | `Width` | `GridColumnWidth` | `Auto` | `Auto`, `Absolute(dip)` or `Star(weight)`; in XAML `Auto`, `85`, `*` or `2*` |
-| `MinWidth` | `double` | `40` | Lower bound for resizing and star distribution |
+| `MinWidth` | `double` | `40` | Lower bound of the width for `Auto`, `Absolute` and `Star`, saved widths and resizing; a negative or non-finite value throws `ArgumentOutOfRangeException` |
 | `Alignment` | `TextAlignment` | `Start` | Cell text alignment |
 | `VerticalAlignment` | `TextAlignment` | `Center` | Vertical alignment of the cell text within the row height |
 | `LineCount` | `int` | `1` | Cell text lines; above `1` the text is split at its line breaks (`&#10;` in XAML) into lines that are truncated one by one, lines past the count are dropped and `Auto` width measures the widest line. `0` draws as many lines as the row height allows without taking part in deriving it. At `1` the line breaks stay collapsed into spaces |
-| `Format` | `string?` | `null` | Composite format applied to any value when it contains `{` (`{0:N0} pcs`, `{0} san`), otherwise a .NET format string applied to `IFormattable` values (`N0`, `D6`, `yyyy/MM/dd`); parsed when assigned, so an invalid composite format throws `FormatException` there |
+| `Format` | `string?` | `null` | Composite format applied to any value when it contains `{` (`{0:N0} pcs`, `{0} san`), otherwise a .NET format string applied to `IFormattable` values (`N0`, `D6`, `yyyy/MM/dd`); parsed when assigned, so an invalid composite format or one that refers to an argument other than `{0}` throws `FormatException` there |
 | `Converter` | `IValueConverter?` | `null` | Runs on the cell value before `Format` when a text cell is painted; boolean cells, sorting and editing use the raw value |
 | `HeaderBackground`, `HeaderTextColor`, `TextColor`, `Background` | `Color?` | `null` | Static colors; `null` falls back to the colors of the grid |
 | `IsBoolean` | `bool` | `false` | Draws a check box and toggles the value on tap |
@@ -133,7 +135,7 @@ new GridColumn("trend", "Trend", new GridValueAccessor<SalesRow, double[]>(stati
     Width = GridColumnWidth.Absolute(140),
     CellPainter = static (canvas, context) =>
     {
-        if (context.Value is double[] values)
+        if (context.Value is double[] { Length: > 1 } values)
         {
             using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f, Color = SKColors.DodgerBlue };
             var bounds = SKRect.Inflate(context.Bounds, -8, -6);
@@ -152,7 +154,8 @@ new GridColumn("trend", "Trend", new GridValueAccessor<SalesRow, double[]>(stati
 }
 ```
 
-The example keeps the paints in a field and reuses the point buffer (`Example/Modules/Grid/SparklineDrawing.cs`), so a painted cell allocates nothing per frame.  
+The example keeps the paints in a field and reuses the point buffer (`Example/Modules/Grid/SparklineDrawing.cs`), so a painted cell whose value is a reference type such as `double[]` allocates nothing per frame, apart from the `SKPath` of the area sparkline.  
+A value type is boxed for `CellPainter` and `CellColors` in every frame.  
 
 ## 🧭 GridColumnState
 
@@ -171,6 +174,7 @@ Changing `ColumnDefinitions` or `ColumnStates` is folded into one arrangement, w
 The look is set with ordinary bindable properties on the view; there is no style object.  
 The grid builds a snapshot of them when one changes, so a frame reads one object and allocates nothing.  
 Each size is validated when it is assigned: the font size, the heights, the scroll bar thickness and the grid line width must be positive, the paddings and the row header width zero or more; otherwise `ArgumentOutOfRangeException` is thrown.  
+The colors and texts whose type has no `?` throw `ArgumentNullException` for `null`.  
 The default colors follow the Material palette: Blue 700 header, Cyan 700 and Orange 700 for the sorted column, Blue 100 selection and Gray tints.  
 
 | Name | Type | Default | Description |

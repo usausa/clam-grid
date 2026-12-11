@@ -73,7 +73,11 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         set
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
-            RequireUiThread();
+            if (!BeginChange())
+            {
+                return;
+            }
+
             field = value;
             InvalidateLayout();
         }
@@ -140,7 +144,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
             return;
         }
 
-        DataView?.CancelPendingSort();
+        CancelPendingSort();
         disposed = true;
         UnsubscribeData();
         ownedDataView?.Dispose();
@@ -165,7 +169,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
     {
         if (!disposed)
         {
-            DataView?.CancelPendingSort();
+            CancelPendingSort();
         }
 
         UnsubscribeData();
@@ -582,7 +586,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         ownedDataView = owned;
         DataView = replacement;
         lastResetVersion = replacement.ResetVersion;
-        SetValue(SelectionModeProperty, replacement.SelectionMode);
+        PublishSelectionMode();
         if (Handler is not null)
         {
             SubscribeData();
@@ -603,21 +607,37 @@ public partial class ClamGridView : SKCanvasView, IDisposable
     private static void OnItemsSourceChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var grid = (ClamGridView)bindable;
-        grid.RequireUiThread();
-        grid.SetDataSource((IEnumerable?)newValue);
+        if (grid.BeginChange())
+        {
+            grid.SetDataSource((IEnumerable?)newValue);
+        }
     }
 
     private static void OnSelectionModeChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var grid = (ClamGridView)bindable;
-        grid.RequireUiThread();
-        if ((grid.DataView is { } view) && (view.SelectionMode != (GridSelectionMode)newValue))
+        if (grid.BeginChange() && (grid.DataView is { } view) && (view.SelectionMode != (GridSelectionMode)newValue))
         {
             view.SelectionMode = (GridSelectionMode)newValue;
         }
     }
 
-    private static void OnEmptyTextChanged(BindableObject bindable, object oldValue, object newValue) => ((ClamGridView)bindable).InvalidateSurface();
+    private static void OnEmptyTextChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        var grid = (ClamGridView)bindable;
+        if (grid.BeginChange())
+        {
+            grid.InvalidateSurface();
+        }
+    }
+
+    private void PublishSelectionMode()
+    {
+        if ((DataView is { } view) && ((GridSelectionMode)GetValue(SelectionModeProperty) != view.SelectionMode))
+        {
+            SetValueFromRenderer(SelectionModeProperty, view.SelectionMode);
+        }
+    }
 
     private void SubscribeData()
     {
@@ -644,6 +664,14 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         dataSubscribed = false;
     }
 
+    private void CancelPendingSort()
+    {
+        if ((DataView is { } view) && (view is not IGridDataViewLifetime { IsDisposed: true }))
+        {
+            view.CancelPendingSort();
+        }
+    }
+
     private void OnDataChanged(object? sender, GridDataChangedEventArgs e)
     {
         RequireUiThread();
@@ -652,16 +680,20 @@ public partial class ClamGridView : SKCanvasView, IDisposable
             lastResetVersion = DataView?.ResetVersion ?? 0;
             CurrentLayout = null;
             ResetPlatform();
+            CancelInput();
+        }
+        else if (e.Kind != GridDataChangeKind.Selection)
+        {
+            CancelTargetInput();
         }
 
         if (e.Kind != GridDataChangeKind.Selection)
         {
-            CancelInput();
             renderer?.ClearCache();
             InvalidateLayout();
         }
 
-        SetValue(SelectionModeProperty, SelectionMode);
+        PublishSelectionMode();
         NotifyDataProperties();
         InvalidateSurface();
         if (e.SelectionChanged)
@@ -727,6 +759,17 @@ public partial class ClamGridView : SKCanvasView, IDisposable
             pendingScroll = null;
             pending(replacement);
         }
+    }
+
+    private bool BeginChange()
+    {
+        if (disposed)
+        {
+            return false;
+        }
+
+        RequireUiThread();
+        return true;
     }
 
     private void RequireUiThread()

@@ -1,5 +1,7 @@
 namespace ClamGrid.Rendering;
 
+using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 internal sealed class GridTextFormat : IEquatable<GridTextFormat>
@@ -24,12 +26,40 @@ internal sealed class GridTextFormat : IEquatable<GridTextFormat>
             return Default;
         }
 
-        return format.Contains('{', StringComparison.Ordinal) ? new GridTextFormat(null, CompositeFormat.Parse(format)) : new GridTextFormat(format, null);
+        if (!format.Contains('{', StringComparison.Ordinal))
+        {
+            return new GridTextFormat(format, null);
+        }
+
+        var composite = CompositeFormat.Parse(format);
+        if (composite.MinimumArgumentCount > 1)
+        {
+            throw new FormatException("The composite format can refer only to the value as {0}.");
+        }
+
+        return new GridTextFormat(null, composite);
     }
 
     public string Format<T>(T value, IFormatProvider provider)
         where T : IFormattable =>
         composite is null ? value.ToString(format, provider) : String.Format(provider, composite, value);
+
+    public string FormatValue<T>(T value, IFormatProvider provider)
+    {
+        if (composite is not null)
+        {
+            return String.Format(provider, composite, value);
+        }
+
+        if ((format is null) && typeof(T).IsPrimitive && ReferenceEquals(provider, CultureInfo.CurrentCulture))
+        {
+            return value!.ToString() ?? String.Empty;
+        }
+
+        var handler = new DefaultInterpolatedStringHandler(0, 1, provider, stackalloc char[64]);
+        handler.AppendFormatted(value, format);
+        return handler.ToStringAndClear();
+    }
 
     public string Format(object? value, IFormatProvider provider)
     {

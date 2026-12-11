@@ -101,7 +101,7 @@ public partial class ClamGridView
             return false;
         }
 
-        CancelInput();
+        CancelTargetInput();
         renderer?.ClearCache();
         if (startIndex < AutoMeasureRowLimit)
         {
@@ -115,8 +115,11 @@ public partial class ClamGridView
     private static void OnInputOptionChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var grid = (ClamGridView)bindable;
-        grid.CancelInteraction();
-        grid.InvalidateSurface();
+        if (grid.BeginChange())
+        {
+            grid.CancelInput();
+            grid.InvalidateSurface();
+        }
     }
 
     private void OnGridTouch(object? sender, SKTouchEventArgs e)
@@ -365,6 +368,18 @@ public partial class ClamGridView
         ClearResizePreview();
         ClearRowDrag();
         SetParentIntercept(true);
+    }
+
+    private void CancelTargetInput()
+    {
+        inputGeneration++;
+        gesture.DropTarget();
+        ClearResizePreview();
+        ClearRowDrag();
+        if (gesture.State == GridGestureState.Blocked)
+        {
+            SetParentIntercept(true);
+        }
     }
 
     private void DrawResizeIndicator(SKCanvas canvas, GridLayout layout)

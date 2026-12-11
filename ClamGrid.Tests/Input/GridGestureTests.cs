@@ -176,6 +176,81 @@ public sealed class GridGestureTests
     }
 
     [Fact]
+    public void DroppedTargetKeepsThePanButNeverTapsOrLongPresses()
+    {
+        // Arrange
+        var input = new GridGestureController();
+        input.Press(1, new Point(50, 100), 0);
+
+        // Act
+        input.DropTarget();
+
+        // Assert
+        Assert.Equal(GridGestureState.Pressed, input.State);
+        Assert.Equal(GridGestureAction.None, input.Tick(600).Action);
+        Assert.Equal(GridGestureAction.None, input.Release(1, new Point(50, 100), 650, true).Action);
+
+        // Arrange
+        input.Press(1, new Point(50, 100), 700);
+        input.DropTarget();
+
+        // Act & Assert
+        Assert.Equal(GridGestureAction.Pan, input.Move(1, new Point(50, 80), 720).Action);
+
+        // Act
+        input.DropTarget();
+
+        // Assert
+        Assert.Equal(GridGestureState.Panning, input.State);
+        Assert.Equal(GridGestureAction.Pan, input.Move(1, new Point(50, 60), 740).Action);
+        Assert.Equal(GridGestureAction.PanCompleted, input.Release(1, new Point(50, 60), 750, true).Action);
+
+        // Arrange
+        input.Press(1, new Point(50, 100), 800);
+
+        // Act & Assert
+        Assert.Equal(GridGestureAction.Tap, input.Release(1, new Point(50, 100), 820, true).Action);
+    }
+
+    [Fact]
+    public void DroppedTargetBlocksDragsBoundaryPressesAndLongPresses()
+    {
+        // Arrange
+        var input = new GridGestureController();
+        input.Press(1, new Point(100, 10), 0, true);
+
+        // Act
+        input.DropTarget();
+
+        // Assert
+        Assert.Equal(GridGestureState.Blocked, input.State);
+        Assert.Equal(GridGestureAction.None, input.Release(1, new Point(130, 10), 50, true).Action);
+
+        // Arrange
+        input.Press(1, new Point(10, 100), 100, rowDragHandle: true);
+        input.Move(1, new Point(10, 140), 120);
+
+        // Act
+        input.DropTarget();
+
+        // Assert
+        Assert.Equal(GridGestureState.Blocked, input.State);
+        Assert.Equal(GridGestureAction.None, input.Release(1, new Point(10, 140), 150, true).Action);
+
+        // Arrange
+        input.Press(1, new Point(50, 50), 200);
+        input.Tick(700);
+
+        // Act
+        input.DropTarget();
+
+        // Assert
+        Assert.Equal(GridGestureState.Blocked, input.State);
+        Assert.Equal(GridGestureAction.None, input.Release(1, new Point(50, 50), 750, true).Action);
+        Assert.Equal(GridGestureState.Idle, input.State);
+    }
+
+    [Fact]
     public void InertiaDecaysStopsAtEachBoundaryAndRejectsLongFrameGaps()
     {
         // Arrange

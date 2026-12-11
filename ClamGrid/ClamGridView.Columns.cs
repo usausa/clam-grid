@@ -8,7 +8,7 @@ using ClamGrid.Columns;
 public partial class ClamGridView
 {
     public static readonly BindableProperty ValueAccessorsProperty = BindableProperty.Create(nameof(ValueAccessors), typeof(IGridValueAccessorProvider), typeof(ClamGridView), propertyChanged: OnValueAccessorsChanged);
-    public static readonly BindableProperty FrozenColumnCountProperty = BindableProperty.Create(nameof(FrozenColumnCount), typeof(int), typeof(ClamGridView), 0, propertyChanged: OnFrozenColumnCountChanged);
+    public static readonly BindableProperty FrozenColumnCountProperty = BindableProperty.Create(nameof(FrozenColumnCount), typeof(int), typeof(ClamGridView), 0, validateValue: static (_, value) => ValidateCount(value, nameof(FrozenColumnCount)), propertyChanged: OnFrozenColumnCountChanged);
     public static readonly BindableProperty ColumnStatesProperty = BindableProperty.Create(nameof(ColumnStates), typeof(IReadOnlyList<GridColumnState>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, propertyChanged: OnColumnStatesChanged);
 
     private GridColumn[] columnCatalog = [];
@@ -67,37 +67,49 @@ public partial class ClamGridView
     private static void OnColumnStatesChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
         var grid = (ClamGridView)bindable;
-        if (grid.publishingStates)
+        if (grid.publishingStates || !grid.BeginChange())
         {
             return;
         }
 
         grid.requestedStates = (newValue as IEnumerable<GridColumnState>)?.ToArray();
+        grid.CancelInput();
         grid.InvalidateColumns();
     }
 
     private static void OnFrozenColumnCountChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
         var grid = (ClamGridView)bindable;
-        grid.RequireUiThread();
-        grid.CancelInput();
-        grid.InvalidateLayout();
+        if (grid.BeginChange())
+        {
+            grid.CancelInput();
+            grid.InvalidateLayout();
+        }
     }
 
     private static void OnValueAccessorsChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
         var grid = (ClamGridView)bindable;
-        if (grid.ResolveValueAccessors(grid.ColumnDefinitions))
+        if (grid.BeginChange() && grid.ResolveValueAccessors(grid.ColumnDefinitions))
         {
+            grid.CancelInput();
             grid.InvalidateColumns();
         }
     }
 
+    private static bool ValidateCount(object? value, string name) =>
+        (value is not int count) || (count >= 0) ? true : throw new ArgumentOutOfRangeException(name, value, "The value must be zero or more.");
+
     // Accessors are resolved at once so an unregistered key is reported where the column is declared
     private void OnColumnDefinitionsChanged(object? sender, EventArgs e)
     {
-        RequireUiThread();
+        if (!BeginChange())
+        {
+            return;
+        }
+
         ResolveValueAccessors(ColumnDefinitions);
+        CancelInput();
         InvalidateColumns();
     }
 

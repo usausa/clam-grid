@@ -76,10 +76,37 @@ public sealed class GridValueAccessorTests
         Assert.False(called);
     }
 
+    [Fact]
+    public void TextOfEveryValueKindMatchesTheTextOfTheBoxedValue()
+    {
+        // Arrange
+        var item = new Item { IsVisible = true, Number = -1234 };
+        GridColumn[] columns =
+        [
+            new("a", "A", new GridValueAccessor<Item, int>(static x => x.Number)),
+            new("b", "B", new GridValueAccessor<Item, int>(static x => x.Number)) { Format = "{0:N0} pcs" },
+            new("c", "C", new GridValueAccessor<Item, double>(static x => x.Number / 8.0)) { Format = "F2" },
+            new("d", "D", new GridValueAccessor<Item, decimal>(static x => x.Number)) { Format = "C" },
+            new("e", "E", new GridValueAccessor<Item, bool>(static x => x.IsVisible)),
+            new("f", "F", new GridValueAccessor<Item, DayOfWeek>(static _ => DayOfWeek.Friday)) { Format = "D" },
+            new("g", "G", new GridValueAccessor<Item, int?>(static _ => null)) { Format = "{0} pcs" },
+            new("h", "H", new GridValueAccessor<Item, string?>(static x => x.Text)) { Format = "{0} san" }
+        ];
+
+        // Act & Assert
+        foreach (var column in columns)
+        {
+            var text = ((IGridValueFormatter)column.ValueAccessor).Format(item, column.TextFormat, CultureInfo.CurrentCulture);
+            Assert.Equal(GridRenderer.GetCellText(column, column.ValueAccessor.GetValue(item)), text);
+        }
+    }
+
     private sealed class Item
     {
         public bool IsVisible { get; set; }
 
         public string? Text { get; set; }
+
+        public int Number { get; set; }
     }
 }

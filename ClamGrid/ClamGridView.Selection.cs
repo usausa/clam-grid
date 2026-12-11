@@ -19,7 +19,7 @@ public partial class ClamGridView
     private static void OnSelectedKeysChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
         var grid = (ClamGridView)bindable;
-        if (grid.applyingSelectedKeys)
+        if (grid.applyingSelectedKeys || !grid.BeginChange())
         {
             return;
         }

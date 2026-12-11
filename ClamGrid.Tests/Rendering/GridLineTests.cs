@@ -64,6 +64,28 @@ public sealed class GridLineTests
         Assert.True(CountOnColumn(thinBitmap, 560, line, 150, 170) < CountOnColumn(thickBitmap, 560, line, 150, 170));
     }
 
+    [Fact]
+    public void FrozenLineIsDrawnAtTheEdgeOfTheColumnsThatStayFrozen()
+    {
+        // Arrange
+        var style = new GridStyle { ScrollBarVisible = false, FrozenLineColor = Colors.Magenta };
+        Item[] items = [new("a"), new("b"), new("c")];
+        GridColumn[] columns = [Column("first"), Column("second"), Column("third"), Column("fourth")];
+        var layout = new GridLayout([200, 200, 200, 200], items.Length, RowHeight, 0, 0, 360, ViewportHeight, 2);
+        using var renderer = new GridRenderer(style);
+        using var bitmap = new SKBitmap(360 * Scale, ViewportHeight * Scale);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Scale(Scale);
+
+        // Act
+        renderer.Render(canvas, layout, columns, items, null, false);
+
+        // Assert
+        var line = style.FrozenLineColor.ToSKColor();
+        Assert.True(CountOnColumn(bitmap, 199 * Scale, line) > 700);
+        Assert.Equal(0, CountOnColumn(bitmap, 359 * Scale, line));
+    }
+
     private static SKBitmap Render(GridStyle style)
     {
         Item[] items = [new("a"), new("b"), new("c")];

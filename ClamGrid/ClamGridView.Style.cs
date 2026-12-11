@@ -2,7 +2,7 @@ namespace ClamGrid;
 
 public partial class ClamGridView
 {
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(ClamGridView), "monospace", propertyChanged: OnStyleFontChanged);
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(ClamGridView), "monospace", validateValue: static (_, value) => ValidateNotNull(value, nameof(FontFamily)), propertyChanged: OnStyleFontChanged);
     public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(ClamGridView), 16d, validateValue: static (_, value) => ValidatePositive(value, nameof(FontSize)), propertyChanged: OnStyleFontChanged);
     public static readonly BindableProperty HorizontalPaddingProperty = BindableProperty.Create(nameof(HorizontalPadding), typeof(double), typeof(ClamGridView), 8d, validateValue: static (_, value) => ValidateSize(value, nameof(HorizontalPadding)), propertyChanged: OnStyleChanged);
     public static readonly BindableProperty VerticalPaddingProperty = BindableProperty.Create(nameof(VerticalPadding), typeof(double), typeof(ClamGridView), 8d, validateValue: static (_, value) => ValidateSize(value, nameof(VerticalPadding)), propertyChanged: OnStyleChanged);
@@ -16,23 +16,23 @@ public partial class ClamGridView
     public static readonly BindableProperty HorizontalLinesVisibleProperty = BindableProperty.Create(nameof(HorizontalLinesVisible), typeof(bool), typeof(ClamGridView), true, propertyChanged: OnStyleRenderChanged);
     public static readonly BindableProperty VerticalLinesVisibleProperty = BindableProperty.Create(nameof(VerticalLinesVisible), typeof(bool), typeof(ClamGridView), true, propertyChanged: OnStyleRenderChanged);
     public static readonly BindableProperty ScrollBarVisibleProperty = BindableProperty.Create(nameof(ScrollBarVisible), typeof(bool), typeof(ClamGridView), true, propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty CornerTextProperty = BindableProperty.Create(nameof(CornerText), typeof(string), typeof(ClamGridView), "#", propertyChanged: OnStyleChanged);
+    public static readonly BindableProperty CornerTextProperty = BindableProperty.Create(nameof(CornerText), typeof(string), typeof(ClamGridView), "#", validateValue: static (_, value) => ValidateNotNull(value, nameof(CornerText)), propertyChanged: OnStyleChanged);
     public static readonly BindableProperty RowHeaderAlignmentProperty = BindableProperty.Create(nameof(RowHeaderAlignment), typeof(TextAlignment), typeof(ClamGridView), TextAlignment.End, propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#212121"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty EmptyTextColorProperty = BindableProperty.Create(nameof(EmptyTextColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#9E9E9E"), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#212121"), validateValue: static (_, value) => ValidateNotNull(value, nameof(TextColor)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty EmptyTextColorProperty = BindableProperty.Create(nameof(EmptyTextColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#9E9E9E"), validateValue: static (_, value) => ValidateNotNull(value, nameof(EmptyTextColor)), propertyChanged: OnStyleRenderChanged);
     public static readonly BindableProperty AlternatingRowBackgroundProperty = BindableProperty.Create(nameof(AlternatingRowBackground), typeof(Color), typeof(ClamGridView), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty HeaderBackgroundProperty = BindableProperty.Create(nameof(HeaderBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#1976D2"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty HeaderTextColorProperty = BindableProperty.Create(nameof(HeaderTextColor), typeof(Color), typeof(ClamGridView), Colors.White, propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty RowHeaderBackgroundProperty = BindableProperty.Create(nameof(RowHeaderBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#F5F5F5"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty GridLineColorProperty = BindableProperty.Create(nameof(GridLineColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#E0E0E0"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty FrozenLineColorProperty = BindableProperty.Create(nameof(FrozenLineColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#9E9E9E"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty ScrollBarColorProperty = BindableProperty.Create(nameof(ScrollBarColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#8C64748B"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty SelectedBackgroundProperty = BindableProperty.Create(nameof(SelectedBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#BBDEFB"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty SelectedTextColorProperty = BindableProperty.Create(nameof(SelectedTextColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#0D47A1"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty AscendingHeaderBackgroundProperty = BindableProperty.Create(nameof(AscendingHeaderBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#0097A7"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty DescendingHeaderBackgroundProperty = BindableProperty.Create(nameof(DescendingHeaderBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#F57C00"), propertyChanged: OnStyleRenderChanged);
-    public static readonly BindableProperty AscendingSortMarkProperty = BindableProperty.Create(nameof(AscendingSortMark), typeof(string), typeof(ClamGridView), "↑", propertyChanged: OnStyleFontChanged);
-    public static readonly BindableProperty DescendingSortMarkProperty = BindableProperty.Create(nameof(DescendingSortMark), typeof(string), typeof(ClamGridView), "↓", propertyChanged: OnStyleFontChanged);
+    public static readonly BindableProperty HeaderBackgroundProperty = BindableProperty.Create(nameof(HeaderBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#1976D2"), validateValue: static (_, value) => ValidateNotNull(value, nameof(HeaderBackground)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty HeaderTextColorProperty = BindableProperty.Create(nameof(HeaderTextColor), typeof(Color), typeof(ClamGridView), Colors.White, validateValue: static (_, value) => ValidateNotNull(value, nameof(HeaderTextColor)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty RowHeaderBackgroundProperty = BindableProperty.Create(nameof(RowHeaderBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#F5F5F5"), validateValue: static (_, value) => ValidateNotNull(value, nameof(RowHeaderBackground)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty GridLineColorProperty = BindableProperty.Create(nameof(GridLineColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#E0E0E0"), validateValue: static (_, value) => ValidateNotNull(value, nameof(GridLineColor)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty FrozenLineColorProperty = BindableProperty.Create(nameof(FrozenLineColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#9E9E9E"), validateValue: static (_, value) => ValidateNotNull(value, nameof(FrozenLineColor)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty ScrollBarColorProperty = BindableProperty.Create(nameof(ScrollBarColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#8C64748B"), validateValue: static (_, value) => ValidateNotNull(value, nameof(ScrollBarColor)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty SelectedBackgroundProperty = BindableProperty.Create(nameof(SelectedBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#BBDEFB"), validateValue: static (_, value) => ValidateNotNull(value, nameof(SelectedBackground)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty SelectedTextColorProperty = BindableProperty.Create(nameof(SelectedTextColor), typeof(Color), typeof(ClamGridView), Color.FromArgb("#0D47A1"), validateValue: static (_, value) => ValidateNotNull(value, nameof(SelectedTextColor)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty AscendingHeaderBackgroundProperty = BindableProperty.Create(nameof(AscendingHeaderBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#0097A7"), validateValue: static (_, value) => ValidateNotNull(value, nameof(AscendingHeaderBackground)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty DescendingHeaderBackgroundProperty = BindableProperty.Create(nameof(DescendingHeaderBackground), typeof(Color), typeof(ClamGridView), Color.FromArgb("#F57C00"), validateValue: static (_, value) => ValidateNotNull(value, nameof(DescendingHeaderBackground)), propertyChanged: OnStyleRenderChanged);
+    public static readonly BindableProperty AscendingSortMarkProperty = BindableProperty.Create(nameof(AscendingSortMark), typeof(string), typeof(ClamGridView), "↑", validateValue: static (_, value) => ValidateNotNull(value, nameof(AscendingSortMark)), propertyChanged: OnStyleFontChanged);
+    public static readonly BindableProperty DescendingSortMarkProperty = BindableProperty.Create(nameof(DescendingSortMark), typeof(string), typeof(ClamGridView), "↓", validateValue: static (_, value) => ValidateNotNull(value, nameof(DescendingSortMark)), propertyChanged: OnStyleFontChanged);
     public static readonly BindableProperty SortMarkPositionProperty = BindableProperty.Create(nameof(SortMarkPosition), typeof(GridSortMarkPosition), typeof(ClamGridView), GridSortMarkPosition.Start, propertyChanged: OnStyleFontChanged);
     public static readonly BindableProperty SortPriorityVisibleProperty = BindableProperty.Create(nameof(SortPriorityVisible), typeof(bool), typeof(ClamGridView), false, propertyChanged: OnStyleFontChanged);
     public static readonly BindableProperty RowBackgroundProperty = BindableProperty.Create(nameof(RowBackground), typeof(Func<object, Color>), typeof(ClamGridView), propertyChanged: OnStyleRenderChanged);
@@ -278,7 +278,11 @@ public partial class ClamGridView
     internal static void OnStyleFontChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var grid = (ClamGridView)bindable;
-        grid.RequireUiThread();
+        if (!grid.BeginChange())
+        {
+            return;
+        }
+
         grid.EffectiveStyle = null!;
         grid.renderer?.Dispose();
         grid.renderer = null;
@@ -289,7 +293,11 @@ public partial class ClamGridView
     internal static void OnStyleChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var grid = (ClamGridView)bindable;
-        grid.RequireUiThread();
+        if (!grid.BeginChange())
+        {
+            return;
+        }
+
         grid.RefreshStyle();
         grid.CancelInput();
         grid.InvalidateLayout();
@@ -298,9 +306,11 @@ public partial class ClamGridView
     internal static void OnStyleRenderChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var grid = (ClamGridView)bindable;
-        grid.RequireUiThread();
-        grid.RefreshStyle();
-        grid.InvalidateSurface();
+        if (grid.BeginChange())
+        {
+            grid.RefreshStyle();
+            grid.InvalidateSurface();
+        }
     }
 
     private static bool ValidatePositive(object? value, string name) =>
@@ -308,6 +318,9 @@ public partial class ClamGridView
 
     private static bool ValidateSize(object? value, string name) =>
         (value is not double number) || (Double.IsFinite(number) && (number >= 0)) ? true : throw new ArgumentOutOfRangeException(name, value, "The value must be a finite value of zero or more.");
+
+    private static bool ValidateNotNull(object? value, string name) =>
+        value is not null ? true : throw new ArgumentNullException(name);
 
     private void RefreshStyle()
     {

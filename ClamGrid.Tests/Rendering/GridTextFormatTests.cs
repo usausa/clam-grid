@@ -45,6 +45,20 @@ public sealed class GridTextFormatTests
     }
 
     [Fact]
+    public void CompositeFormatsCanReferOnlyToTheValue()
+    {
+        // Arrange
+        var culture = CultureInfo.InvariantCulture;
+
+        // Act & Assert
+        Assert.Throws<FormatException>(static () => GridTextFormat.Parse("{1}"));
+        Assert.Throws<FormatException>(static () => GridTextFormat.Parse("{0} of {1}"));
+        Assert.Throws<FormatException>(static () => new GridColumn { Format = "{1:N0}" });
+        Assert.Equal("1 / 1.0", GridTextFormat.Parse("{0} / {0:F1}").Format(1, culture));
+        Assert.Equal("{0}", GridTextFormat.Parse("{{0}}").Format(1, culture));
+    }
+
+    [Fact]
     public void FormatsParsedFromTheSameTextAreEqual()
     {
         // Act & Assert
@@ -54,5 +68,37 @@ public sealed class GridTextFormatTests
         Assert.NotEqual(GridTextFormat.Parse("N0"), GridTextFormat.Parse("N1"));
         Assert.NotEqual(GridTextFormat.Parse("{0:N0}"), GridTextFormat.Parse("N0"));
         Assert.NotEqual(GridTextFormat.Default, GridTextFormat.Parse("N0"));
+    }
+
+    [Fact]
+    public void ValuesAreFormattedLikeTheirBoxedForm()
+    {
+        // Arrange
+        IFormatProvider[] providers = [CultureInfo.CurrentCulture, CultureInfo.InvariantCulture, new NumberFormatInfo { NegativeSign = "~" }];
+        var date = new DateTime(2026, 9, 13, 8, 5, 0);
+
+        // Act & Assert
+        foreach (var provider in providers)
+        {
+            AssertSameText(-5, null, provider);
+            AssertSameText(7, null, provider);
+            AssertSameText(1234, "N0", provider);
+            AssertSameText(12, "D6", provider);
+            AssertSameText(-1234, "{0:N0} pcs", provider);
+            AssertSameText(1, "{0} / {0:F1}", provider);
+            AssertSameText(-1.5, null, provider);
+            AssertSameText(Double.NaN, null, provider);
+            AssertSameText(1234.5, "N2", provider);
+            AssertSameText(-1234.5m, null, provider);
+            AssertSameText(-1234L, null, provider);
+            AssertSameText(date, null, provider);
+            AssertSameText(date, "yyyy/MM/dd", provider);
+        }
+    }
+
+    private static void AssertSameText<T>(T value, string? format, IFormatProvider provider)
+    {
+        var textFormat = GridTextFormat.Parse(format);
+        Assert.Equal(textFormat.Format(value, provider), textFormat.FormatValue(value, provider));
     }
 }

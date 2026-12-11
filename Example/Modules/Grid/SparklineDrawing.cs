@@ -21,12 +21,15 @@ public sealed class SparklineDrawing : IDisposable
         StrokeJoin = SKStrokeJoin.Round
     };
 
+    private readonly SKPathBuilder areaBuilder = new();
+
     private SKPoint[] points = [];
 
     public void Dispose()
     {
         fill.Dispose();
         stroke.Dispose();
+        areaBuilder.Dispose();
     }
 
     public void DrawTrend(SKCanvas canvas, SKRect bounds, ReadOnlySpan<double> values, SparklineKind kind, SKColor color)
@@ -47,7 +50,8 @@ public sealed class SparklineDrawing : IDisposable
         if (kind == SparklineKind.Area)
         {
             fill.Color = color.WithAlpha(AreaAlpha);
-            canvas.DrawPath(CreateArea(bounds), fill);
+            using var area = CreateArea(bounds);
+            canvas.DrawPath(area, fill);
         }
 
         stroke.Color = color;
@@ -102,16 +106,15 @@ public sealed class SparklineDrawing : IDisposable
 
     private SKPath CreateArea(SKRect bounds)
     {
-        using var builder = new SKPathBuilder();
-        builder.MoveTo(points[0].X, bounds.Bottom);
+        areaBuilder.MoveTo(points[0].X, bounds.Bottom);
         foreach (var point in points)
         {
-            builder.LineTo(point);
+            areaBuilder.LineTo(point);
         }
 
-        builder.LineTo(points[^1].X, bounds.Bottom);
-        builder.Close();
-        return builder.Detach();
+        areaBuilder.LineTo(points[^1].X, bounds.Bottom);
+        areaBuilder.Close();
+        return areaBuilder.Detach();
     }
 
     private void UpdatePoints(SKRect bounds, ReadOnlySpan<double> values, double minimum, double range)

@@ -15,7 +15,19 @@ public sealed record GridColumn
 
     public GridColumnWidth Width { get; set; } = GridColumnWidth.Auto;
 
-    public double MinWidth { get; set; } = 40;
+    public double MinWidth
+    {
+        get;
+        set
+        {
+            if (!Double.IsFinite(value) || (value < 0))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The minimum width must be finite and non-negative.");
+            }
+
+            field = value;
+        }
+    } = 40;
 
     public TextAlignment Alignment { get; set; }
 

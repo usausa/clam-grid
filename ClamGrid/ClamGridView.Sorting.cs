@@ -28,7 +28,7 @@ public partial class ClamGridView
     private static void OnSortOrdersChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
         var grid = (ClamGridView)bindable;
-        if (grid.applyingSortOrders)
+        if (grid.applyingSortOrders || !grid.BeginChange())
         {
             return;
         }

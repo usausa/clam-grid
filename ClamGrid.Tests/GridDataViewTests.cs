@@ -252,6 +252,37 @@ public sealed class GridDataViewTests
     // ReSharper restore AccessToDisposedClosure
 
     [Fact]
+    public void SourceReplacedWhileSuspendedIsObservedOnlyAfterResume()
+    {
+        // Arrange
+        var replacement = Rows(0);
+        using var view = new GridDataView<Row>(Rows(2));
+        var changes = new List<GridDataChangeKind>();
+        view.Suspend();
+        view.SetSource(replacement);
+        view.Changed += (_, e) => changes.Add(e.Kind);
+
+        // Act
+        for (var i = 0; i < 100; i++)
+        {
+            replacement.Add(new Row(i, $"row{i}"));
+        }
+
+        // Assert
+        Assert.Empty(changes);
+        Assert.Empty(view);
+        Assert.All(replacement, static row => Assert.Equal(0, row.SubscriberCount));
+
+        // Act
+        view.Resume();
+
+        // Assert
+        Assert.Equal([GridDataChangeKind.Reset], changes);
+        Assert.Equal(100, view.Count);
+        Assert.All(replacement, static row => Assert.Equal(1, row.SubscriberCount));
+    }
+
+    [Fact]
     public void ReferenceIdentityDoesNotUseOverriddenValueEquality()
     {
         // Arrange

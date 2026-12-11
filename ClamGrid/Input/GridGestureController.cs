@@ -14,6 +14,7 @@ internal sealed class GridGestureController
     private GridPanAxis axis;
     private bool resize;
     private bool rowHandle;
+    private bool targetDropped;
 
     public GridGestureState State { get; private set; }
 
@@ -31,6 +32,7 @@ internal sealed class GridGestureController
         pressedAt = milliseconds;
         resize = resizeBoundary;
         rowHandle = rowDragHandle;
+        targetDropped = false;
         axis = panAxis;
         samples.Clear();
         samples.Enqueue((point, milliseconds));
@@ -80,7 +82,7 @@ internal sealed class GridGestureController
 
     public GridGestureResult Tick(double milliseconds)
     {
-        if ((State != GridGestureState.Pressed) || resize || rowHandle || ((milliseconds - pressedAt) < LongPressMilliseconds))
+        if ((State != GridGestureState.Pressed) || resize || rowHandle || targetDropped || ((milliseconds - pressedAt) < LongPressMilliseconds))
         {
             return default;
         }
@@ -102,7 +104,7 @@ internal sealed class GridGestureController
             Move(id, point, milliseconds);
             result = State switch
             {
-                GridGestureState.Pressed when inside && !resize && !rowHandle => new GridGestureResult(GridGestureAction.Tap),
+                GridGestureState.Pressed when inside && !resize && !rowHandle && !targetDropped => new GridGestureResult(GridGestureAction.Tap),
                 GridGestureState.Panning => new GridGestureResult(GridGestureAction.PanCompleted, Velocity: GetVelocity(milliseconds)),
                 GridGestureState.Resizing when inside => new GridGestureResult(GridGestureAction.ResizeCompleted, new Point(point.X - origin.X, 0)),
                 GridGestureState.RowDragging when inside => new GridGestureResult(GridGestureAction.RowDragCompleted),
@@ -123,6 +125,18 @@ internal sealed class GridGestureController
     {
         samples.Clear();
         State = pointers.Count > 0 ? GridGestureState.Blocked : GridGestureState.Idle;
+    }
+
+    public void DropTarget()
+    {
+        if ((State == GridGestureState.Pressed) && !resize && !rowHandle)
+        {
+            targetDropped = true;
+        }
+        else if (State is not (GridGestureState.Idle or GridGestureState.Panning or GridGestureState.Blocked))
+        {
+            Block();
+        }
     }
 
     public void Cancel()

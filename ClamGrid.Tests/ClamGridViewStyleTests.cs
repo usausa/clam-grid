@@ -76,6 +76,43 @@ public sealed class ClamGridViewStyleTests
     }
 
     [Fact]
+    public void MissingColorsAndTextsAreRejected()
+    {
+        // Arrange
+        using var grid = new ClamGridView();
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() => grid.FontFamily = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.CornerText = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.AscendingSortMark = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.DescendingSortMark = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.TextColor = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.EmptyTextColor = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.HeaderBackground = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.HeaderTextColor = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.RowHeaderBackground = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.GridLineColor = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.FrozenLineColor = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.ScrollBarColor = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.SelectedBackground = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.SelectedTextColor = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.AscendingHeaderBackground = null!);
+        Assert.Throws<ArgumentNullException>(() => grid.DescendingHeaderBackground = null!);
+        Assert.Equal(new GridStyle(), grid.EffectiveStyle);
+    }
+
+    [Fact]
+    public void NegativeFrozenColumnCountIsRejected()
+    {
+        // Arrange
+        using var grid = new ClamGridView();
+
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => grid.FrozenColumnCount = -1);
+        Assert.Equal(0, grid.FrozenColumnCount);
+    }
+
+    [Fact]
     public void ZeroIsAcceptedWhereItHasAMeaning()
     {
         // Arrange

@@ -4,7 +4,7 @@ using System.Collections;
 using System.Collections.Specialized;
 using System.ComponentModel;
 
-public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCollectionChanged, IDisposable
+public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCollectionChanged, IDisposable, IGridDataViewLifetime
     where T : class
 {
     private readonly int ownerThread = Environment.CurrentManagedThreadId;
@@ -65,6 +65,8 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     public IReadOnlyList<object> SelectedKeys => Array.AsReadOnly(keys.Where(selected.Contains).ToArray());
 
     public IReadOnlyList<GridSortOrder> SortOrders { get; private set; } = Array.Empty<GridSortOrder>();
+
+    bool IGridDataViewLifetime.IsDisposed => disposed;
 
     public GridSelectionMode SelectionMode
     {
@@ -463,7 +465,10 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
 
         Version++;
         Synchronize(GridDataChangeKind.Reset, replacement);
-        Connect();
+        if (wasConnected)
+        {
+            Connect();
+        }
     }
 
     public void Suspend()

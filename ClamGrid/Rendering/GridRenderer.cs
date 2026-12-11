@@ -55,7 +55,7 @@ internal sealed class GridRenderer : IDisposable
             {
                 for (var row = 0; row < Math.Min(sampleSize, items.Count); row++)
                 {
-                    width = Math.Max(width, column.IsBoolean ? 24 : MeasureCell(column, column.ValueAccessor.GetValue(items[row])));
+                    width = Math.Max(width, column.IsBoolean ? 24 : MeasureCell(column, FormatCell(column, items[row])));
                 }
             }
 
@@ -154,7 +154,8 @@ internal sealed class GridRenderer : IDisposable
                 }
 
                 var definition = columns[column];
-                var value = definition.ValueAccessor.GetValue(items[row]);
+                var plainText = (style.CellColors is null) && (definition.CellPainter is null) && !definition.IsBoolean;
+                var value = plainText ? null : definition.ValueAccessor.GetValue(items[row]);
                 var colors = new GridColors(state.Selected ? style.SelectedTextColor : definition.TextColor ?? style.TextColor, GetCellBackground(style, definition, row, state.Background));
                 colors = colors.Apply(style.CellColors?.Invoke(new GridCellColorContext(items[row], row, definition, column, value, state.Selected, colors)) ?? default);
                 Fill(canvas, rect, colors.Background!);
@@ -168,7 +169,7 @@ internal sealed class GridRenderer : IDisposable
                 }
                 else
                 {
-                    DrawCellText(canvas, rect, GetCellText(definition, value), definition, colors.TextColor!);
+                    DrawCellText(canvas, rect, plainText ? FormatCell(definition, items[row]) : GetCellText(definition, value), definition, colors.TextColor!);
                 }
 
                 DrawLines(canvas, rect);
@@ -305,11 +306,13 @@ internal sealed class GridRenderer : IDisposable
         canvas.RestoreToCount(count);
     }
 
+    private static string FormatCell(GridColumn column, object item) =>
+        (column.Converter is null) && (column.ValueAccessor is IGridValueFormatter formatter) ? formatter.Format(item, column.TextFormat, CultureInfo.CurrentCulture) : GetCellText(column, column.ValueAccessor.GetValue(item));
+
     private float Measure(string text, bool header) => fonts.CreateText(text, fontSize, header).Width;
 
-    private float MeasureCell(GridColumn column, object? value)
+    private float MeasureCell(GridColumn column, string text)
     {
-        var text = GetCellText(column, value);
         if (column.LineCount == 1)
         {
             return Measure(text, false);

@@ -1,11 +1,15 @@
 namespace ClamGrid;
 
-public sealed class GridValueAccessor<TItem, TValue> : IGridValueAccessor
+using ClamGrid.Rendering;
+
+public sealed class GridValueAccessor<TItem, TValue> : IGridValueAccessor, IGridValueFormatter
     where TItem : class
 {
     private readonly Func<TItem, TValue> getter;
 
     private readonly Action<TItem, TValue>? setter;
+
+    private readonly bool formatsUnboxed = typeof(TValue).IsValueType && !typeof(TValue).IsEnum && typeof(TValue).IsAssignableTo(typeof(ISpanFormattable));
 
     public Type ItemType => typeof(TItem);
 
@@ -52,6 +56,9 @@ public sealed class GridValueAccessor<TItem, TValue> : IGridValueAccessor
             throw new ArgumentException("The value does not match the column value type.", nameof(value));
         }
     }
+
+    string IGridValueFormatter.Format(object item, GridTextFormat format, IFormatProvider provider) =>
+        formatsUnboxed ? format.FormatValue(getter(RequireItem(item)), provider) : format.Format(GetValue(item), provider);
 
     private static TItem RequireItem(object item)
     {

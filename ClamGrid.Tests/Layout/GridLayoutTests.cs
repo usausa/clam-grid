@@ -122,6 +122,46 @@ public sealed class GridLayoutTests
     }
 
     [Fact]
+    public void FrozenColumnsThatDoNotFitTheBodyScrollWithTheOthers()
+    {
+        // Arrange
+        var layout = new GridLayout([200, 200, 200, 200], 10, 40, 0, 0, 360, 200, 2);
+
+        // Assert
+        Assert.Equal(1, layout.FrozenColumnCount);
+        Assert.Equal(200d, layout.FrozenWidth);
+        Assert.Equal(new GridRect(200, 0, 160, 200), layout.ScrollArea);
+        Assert.Equal(new GridIndexRange(1, 2), layout.VisibleColumns);
+
+        // Act
+        layout.ScrollTo(Double.MaxValue, 0);
+
+        // Assert
+        Assert.Equal(440d, layout.ScrollX);
+        Assert.Equal(new GridIndexRange(3, 4), layout.VisibleColumns);
+        Assert.Equal(new GridRect(160, 0, 200, 40), layout.GetCellBounds(0, 3));
+        Assert.Equal(new GridHit(GridCellType.Cell, 0, 0), layout.HitTest(100, 20));
+        Assert.Equal(new GridHit(GridCellType.Cell, 0, 3), layout.HitTest(300, 20));
+    }
+
+    [Fact]
+    public void FrozenColumnsStayFrozenOnlyWhileTheBodyIsWiderThanThem()
+    {
+        // Act
+        var exact = new GridLayout([200, 200, 200, 200], 10, 40, 0, 40, 440, 200, 2);
+        var wider = new GridLayout([200, 200, 200, 200], 10, 40, 0, 40, 441, 200, 2);
+        var narrow = new GridLayout([200, 200, 200, 200], 10, 40, 0, 40, 240, 200, 2);
+
+        // Assert
+        Assert.Equal(1, exact.FrozenColumnCount);
+        Assert.Equal(2, wider.FrozenColumnCount);
+        Assert.Equal(new GridRect(440, 0, 1, 200), wider.ScrollArea);
+        Assert.Equal(0, narrow.FrozenColumnCount);
+        Assert.Equal(0d, narrow.FrozenWidth);
+        Assert.Equal(new GridIndexRange(0, 1), narrow.VisibleColumns);
+    }
+
+    [Fact]
     public void FrozenColumnCountIsLimitedToTheColumnCount()
     {
         // Arrange
