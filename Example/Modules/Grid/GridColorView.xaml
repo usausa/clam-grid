@@ -2,10 +2,11 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:s="http://smart/maui"
+             xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid"
+             xmlns:cmc="clr-namespace:MauiComponents.Controls;assembly=MauiComponents.Controls"
              xmlns:shell="clr-namespace:Example.Shell"
              xmlns:behaviors="clr-namespace:Example.Behaviors"
              xmlns:module="clr-namespace:Example.Modules.Grid"
-             xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid" xmlns:cmc="clr-namespace:MauiComponents.Controls;assembly=MauiComponents.Controls"
              x:Class="Example.Modules.Grid.GridColorView"
              x:DataType="{x:Type module:GridColorViewModel}"
              s:BindingContextResolver.Type="{x:Type module:GridColorViewModel}"
@@ -25,13 +26,13 @@
                                behaviors:GridBind.Controller="{Binding Grid}"
                                ItemsSource="{Binding Rows}"
                                FontSize="{Binding FontSize}"
+                               HorizontalLinesVisible="{Binding HorizontalLinesVisible}"
+                               VerticalLinesVisible="{Binding VerticalLinesVisible}"
+                               IsReadOnly="False"
                                CellColors="{Binding CellColors}"
                                ColumnHeaderColors="{Binding ColumnHeaderColors}"
-                               HorizontalLinesVisible="{Binding HorizontalLinesVisible}"
-                               IsReadOnly="False"
                                RowHeaderColors="{Binding RowHeaderColors}"
-                               RowHeaderWidth="{Binding RowHeaderWidth}"
-                               VerticalLinesVisible="{Binding VerticalLinesVisible}" />
+                               RowHeaderWidth="{Binding RowHeaderWidth}" />
 
             <Label Grid.Row="1"
                    Style="{StaticResource StatusLabel}"
@@ -72,8 +73,8 @@
                                     Text="格子">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Int32 0}"
-                                                 Binding="{Binding LineIndex}">
+                                                 Binding="{Binding LineIndex}"
+                                                 Value="{x:Int32 0}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>
@@ -86,8 +87,8 @@
                                     Text="横だけ">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Int32 1}"
-                                                 Binding="{Binding LineIndex}">
+                                                 Binding="{Binding LineIndex}"
+                                                 Value="{x:Int32 1}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>
@@ -100,8 +101,8 @@
                                     Text="なし">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Int32 2}"
-                                                 Binding="{Binding LineIndex}">
+                                                 Binding="{Binding LineIndex}"
+                                                 Value="{x:Int32 2}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>

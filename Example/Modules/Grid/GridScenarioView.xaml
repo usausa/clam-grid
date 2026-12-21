@@ -2,10 +2,10 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:s="http://smart/maui"
+             xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid"
              xmlns:shell="clr-namespace:Example.Shell"
              xmlns:behaviors="clr-namespace:Example.Behaviors"
              xmlns:module="clr-namespace:Example.Modules.Grid"
-             xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid"
              x:Class="Example.Modules.Grid.GridScenarioView"
              x:DataType="{x:Type module:GridScenarioViewModel}"
              s:BindingContextResolver.Type="{x:Type module:GridScenarioViewModel}"
@@ -31,10 +31,10 @@
                            Style="{StaticResource ScenarioGrid}"
                            behaviors:GridBind.Controller="{Binding Grid}"
                            ItemsSource="{Binding Data}"
+                           SelectionMode="{Binding SelectionMode}"
                            ColumnConfigurationCommand="{Binding ColumnConfigurationCommand}"
                            RowBackground="{Binding RowBackground}"
-                           SelectAllCommand="{Binding SelectAllCommand}"
-                           SelectionMode="{Binding SelectionMode}" />
+                           SelectAllCommand="{Binding SelectAllCommand}" />
 
         <Label Grid.Row="2"
                Style="{StaticResource StatusLabel}"

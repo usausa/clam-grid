@@ -2,10 +2,11 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:s="http://smart/maui"
+             xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid"
+             xmlns:cmc="clr-namespace:MauiComponents.Controls;assembly=MauiComponents.Controls"
              xmlns:shell="clr-namespace:Example.Shell"
              xmlns:behaviors="clr-namespace:Example.Behaviors"
              xmlns:module="clr-namespace:Example.Modules.Grid"
-             xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid" xmlns:cmc="clr-namespace:MauiComponents.Controls;assembly=MauiComponents.Controls"
              x:Class="Example.Modules.Grid.GridListView"
              x:DataType="{x:Type module:GridListViewModel}"
              s:BindingContextResolver.Type="{x:Type module:GridListViewModel}"
@@ -27,17 +28,21 @@
             <clam:ClamGridView Grid.Row="1"
                                behaviors:GridBind.Controller="{Binding Grid}"
                                ItemsSource="{Binding Rows}"
+                               SelectionMode="{Binding SelectionMode}"
                                FontSize="{Binding FontSize}"
+                               IsReadOnly="False"
                                AlternatingRowBackground="{x:Static module:SampleColumns.AlternatingBackground}"
                                AscendingSortMark="▲"
                                ColumnConfigurationCommand="{Binding ColumnConfigurationCommand}"
-                               CornerText="No." DescendingSortMark="▼" EmptyText="該当する行がありません" IsReadOnly="False"
+                               CornerText="No."
+                               DescendingSortMark="▼"
+                               EmptyText="該当する行がありません"
                                RowBackground="{Binding RowBackground}"
                                RowHeaderText="{Binding RowHeaderText}"
                                RowHeaderWidth="{Binding RowHeaderWidth}"
                                SelectAllCommand="{Binding SelectAllCommand}"
-                               SelectionMode="{Binding SelectionMode}"
-                               SortMarkPosition="End" SortPriorityVisible="True" />
+                               SortMarkPosition="End"
+                               SortPriorityVisible="True" />
 
             <Label Grid.Row="2"
                    Style="{StaticResource StatusLabel}"
@@ -81,8 +86,8 @@
                                     Text="10000">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Int32 10000}"
-                                                 Binding="{Binding RowCount}">
+                                                 Binding="{Binding RowCount}"
+                                                 Value="{x:Int32 10000}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>
@@ -95,8 +100,8 @@
                                     Text="1000">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Int32 1000}"
-                                                 Binding="{Binding RowCount}">
+                                                 Binding="{Binding RowCount}"
+                                                 Value="{x:Int32 1000}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>
@@ -109,8 +114,8 @@
                                     Text="0">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Int32 0}"
-                                                 Binding="{Binding RowCount}">
+                                                 Binding="{Binding RowCount}"
+                                                 Value="{x:Int32 0}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>
@@ -129,8 +134,8 @@
                                     Text="複数">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Static clam:GridSelectionMode.MultipleToggle}"
-                                                 Binding="{Binding SelectionMode}">
+                                                 Binding="{Binding SelectionMode}"
+                                                 Value="{x:Static clam:GridSelectionMode.MultipleToggle}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>
@@ -143,8 +148,8 @@
                                     Text="単一">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Static clam:GridSelectionMode.SingleToggle}"
-                                                 Binding="{Binding SelectionMode}">
+                                                 Binding="{Binding SelectionMode}"
+                                                 Value="{x:Static clam:GridSelectionMode.SingleToggle}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>
@@ -157,8 +162,8 @@
                                     Text="なし">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button"
-                                                 Value="{x:Static clam:GridSelectionMode.None}"
-                                                 Binding="{Binding SelectionMode}">
+                                                 Binding="{Binding SelectionMode}"
+                                                 Value="{x:Static clam:GridSelectionMode.None}">
                                         <Setter Property="BackgroundColor" Value="{StaticResource BlueDefault}" />
                                         <Setter Property="TextColor" Value="White" />
                                     </DataTrigger>

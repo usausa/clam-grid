@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <clam:ClamGridView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                   xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid"
                    xmlns:behaviors="clr-namespace:Example.Behaviors"
                    xmlns:models="clr-namespace:Example.Models"
-                   xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid" xmlns:modules="clr-namespace:Example.Modules"
+                   xmlns:modules="clr-namespace:Example.Modules"
                    x:Class="Example.Modules.Parts.TicketGrid"
                    x:DataType="{x:Type modules:IColumnEditable}"
+                   ValueAccessors="{x:Static models:TicketRowAccessors.Ticket}"
+                   SelectionMode="MultipleToggle"
                    ColumnConfigurationCommand="{Binding ColumnEditCommand}"
                    ColumnStates="{Binding ColumnStates}"
                    FrozenColumnCount="2"
                    SelectAllCommand="{Binding SelectCommand}"
                    SelectedKeys="{Binding SelectedKeys}"
-                   SelectionMode="MultipleToggle" SortCycle="AscendingDescendingNone"
-                   SortOrders="{Binding SortOrders}"
-                   ValueAccessors="{x:Static models:TicketRowAccessors.Ticket}">
+                   SortCycle="AscendingDescendingNone"
+                   SortOrders="{Binding SortOrders}">
 
     <clam:ClamGridView.Behaviors>
         <behaviors:GridColorBehavior ColorSelector="{StaticResource StatusColorSelector}"
@@ -24,7 +26,8 @@
 
     <clam:GridColumn Key="StatusMark"
                      Width="45"
-                     AllowSorting="False" Header="状"
+                     Header="状"
+                     AllowSorting="False"
                      HeaderBackground="{StaticResource GridUnsortableColor}" />
     <clam:GridColumn Key="Priority"
                      Width="55"
@@ -32,15 +35,18 @@
                      HeaderBackground="{StaticResource GridSortableColor}" />
     <clam:GridColumn Key="DeptCode"
                      Width="85"
-                     Alignment="End" Header="部門"
+                     Alignment="End"
+                     Header="部門"
                      HeaderBackground="{StaticResource GridSortableColor}" />
     <clam:GridColumn Key="TicketNo"
                      Width="190"
-                     Alignment="End" Header="チケット番号"
+                     Alignment="End"
+                     Header="チケット番号"
                      HeaderBackground="{StaticResource GridSortableColor}" />
     <clam:GridColumn Key="GroupCode"
                      Width="80"
-                     AllowSorting="False" Header="グループ"
+                     Header="グループ"
+                     AllowSorting="False"
                      HeaderBackground="{StaticResource GridUnsortableColor}" />
     <clam:GridColumn Key="TicketType"
                      Width="55"
@@ -48,7 +54,8 @@
                      HeaderBackground="{StaticResource GridSortableColor}" />
     <clam:GridColumn Key="Escalated"
                      Width="55"
-                     AllowSorting="False" Header="エスカレ"
+                     Header="エスカレ"
+                     AllowSorting="False"
                      HeaderBackground="{StaticResource GridUnsortableColor}" />
     <clam:GridColumn Key="CustomerName"
                      Width="200"
@@ -56,11 +63,13 @@
                      HeaderBackground="{StaticResource GridSortableColor}" />
     <clam:GridColumn Key="SpecialNote"
                      Width="100"
-                     AllowSorting="False" Header="特記"
+                     Header="特記"
+                     AllowSorting="False"
                      HeaderBackground="{StaticResource GridUnsortableColor}" />
     <clam:GridColumn Key="ReceiptOrder"
                      Width="95"
-                     Format="D6" Header="受付順"
+                     Header="受付順"
+                     Format="D6"
                      HeaderBackground="{StaticResource GridSortableColor}" />
     <clam:GridColumn Key="CaseNo"
                      Width="95"
@@ -88,11 +97,16 @@
                      HeaderBackground="{StaticResource GridSortableColor}" />
     <clam:GridColumn Key="StartedDate"
                      Width="80"
-                     Alignment="End" AllowSorting="False" Format="MM/dd" Header="対応&#10;開始日"
+                     Alignment="End"
+                     Header="対応&#10;開始日"
+                     AllowSorting="False"
+                     Format="MM/dd"
                      HeaderBackground="{StaticResource GridUnsortableColor}" />
     <clam:GridColumn Key="CompletedAt"
                      Width="230"
-                     Alignment="End" AllowSorting="False" Header="完了日時"
+                     Alignment="End"
+                     Header="完了日時"
+                     AllowSorting="False"
                      HeaderBackground="{StaticResource GridUnsortableColor}" />
 
 </clam:ClamGridView>
