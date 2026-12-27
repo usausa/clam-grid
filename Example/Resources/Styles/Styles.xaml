@@ -294,6 +294,32 @@
         </Setter>
     </Style>
 
+    <Style x:Key="ApplicationMenuButton"
+           TargetType="Button"
+           BasedOn="{StaticResource MenuButton}">
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource DeepPurpleDefault}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Focused">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource DeepPurpleDarken2}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource DisabledColor}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
     <!-- ================================================================================ -->
     <!-- Label -->
     <!-- ================================================================================ -->
@@ -388,6 +414,40 @@
         <Setter Property="SelectedTextColor" Value="White" />
         <Setter Property="RowHeadersVisible" Value="False" />
     </Style>
+
+    <!-- Looks of the applied screens -->
+    <Style x:Key="InventoryGrid"
+           TargetType="clam:ClamGridView">
+        <Setter Property="FontFamily" Value="sans-serif" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="RowHeight" Value="54" />
+        <Setter Property="HeaderHeight" Value="36" />
+        <Setter Property="RowHeadersVisible" Value="False" />
+        <Setter Property="VerticalLinesVisible" Value="False" />
+        <Setter Property="BackgroundColor" Value="#191E35" />
+        <Setter Property="AlternatingRowBackground" Value="#1D233D" />
+        <Setter Property="TextColor" Value="#F0F2FF" />
+        <Setter Property="HeaderBackground" Value="#262D49" />
+        <Setter Property="HeaderTextColor" Value="#9DA6C1" />
+        <Setter Property="AscendingHeaderBackground" Value="#4D397E" />
+        <Setter Property="DescendingHeaderBackground" Value="#4D397E" />
+        <Setter Property="GridLineColor" Value="#303652" />
+        <Setter Property="FrozenLineColor" Value="#66578C" />
+        <Setter Property="SelectedBackground" Value="#413362" />
+        <Setter Property="SelectedTextColor" Value="#F0F2FF" />
+    </Style>
+
+    <Style x:Key="ShipmentGrid"
+           TargetType="clam:ClamGridView"
+           BasedOn="{StaticResource ClamGridTheme}">
+        <Setter Property="FontFamily" Value="sans-serif" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="RowHeight" Value="54" />
+        <Setter Property="HeaderHeight" Value="36" />
+        <Setter Property="RowHeaderWidth" Value="26" />
+        <Setter Property="HorizontalPadding" Value="5" />
+    </Style>
+
     <!-- ================================================================================ -->
     <!-- Setting sheet -->
     <!-- ================================================================================ -->

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:s="http://smart/maui"
+             xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid"
+             xmlns:shell="clr-namespace:Example.Shell"
+             xmlns:behaviors="clr-namespace:Example.Behaviors"
+             xmlns:module="clr-namespace:Example.Modules.Grid"
+             x:Class="Example.Modules.Grid.GridInventoryView"
+             x:DataType="{x:Type module:GridInventoryViewModel}"
+             s:BindingContextResolver.Type="{x:Type module:GridInventoryViewModel}"
+             shell:ShellProperty.Title="在庫一覧"
+             shell:ShellProperty.Function1Text="Back"
+             shell:ShellProperty.Function1Enabled="True">
+
+    <clam:ClamGridView behaviors:GridBind.Controller="{Binding Grid}"
+                       Style="{StaticResource InventoryGrid}"
+                       ItemsSource="{Binding Rows}"
+                       SelectionMode="MultipleToggle"
+                       FrozenColumnCount="1" />
+
+</ContentView>

@@ -10,7 +10,7 @@ public sealed partial class GridQualityView
         Loaded += OnLoaded;
     }
 
-    // ReSharper disable once AsyncVoidMethod
+    // ReSharper disable once AsyncVoidEventHandlerMethod
     private async void OnLoaded(object? sender, EventArgs e)
     {
         Loaded -= OnLoaded;

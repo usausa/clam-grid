@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:s="http://smart/maui"
+             xmlns:clam="clr-namespace:ClamGrid;assembly=ClamGrid"
+             xmlns:shell="clr-namespace:Example.Shell"
+             xmlns:behaviors="clr-namespace:Example.Behaviors"
+             xmlns:module="clr-namespace:Example.Modules.Grid"
+             x:Class="Example.Modules.Grid.GridShipmentView"
+             x:DataType="{x:Type module:GridShipmentViewModel}"
+             s:BindingContextResolver.Type="{x:Type module:GridShipmentViewModel}"
+             shell:ShellProperty.Title="配送管理"
+             shell:ShellProperty.Function1Text="Back"
+             shell:ShellProperty.Function1Enabled="True">
+
+    <clam:ClamGridView behaviors:GridBind.Controller="{Binding Grid}"
+                       Style="{StaticResource ShipmentGrid}"
+                       ItemsSource="{Binding Rows}"
+                       SelectionMode="MultipleToggle"
+                       FrozenColumnCount="1"
+                       IsReadOnly="False"
+                       RowBackground="{Binding RowBackground}"
+                       SortOrders="{Binding SortOrders, Mode=TwoWay}"
+                       SortPriorityVisible="True" />
+
+</ContentView>

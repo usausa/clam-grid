@@ -316,11 +316,7 @@ public sealed partial class GridListViewModel : AppViewModelBase
                 Status = $"値更新 ID={row?.Id + 1}";
                 break;
             case "発注チェックを外部から変更":
-                if (row is not null)
-                {
-                    row.IsChecked = !row.IsChecked;
-                }
-
+                row?.IsChecked = !row.IsChecked;
                 Status = $"発注チェック変更 ID={row?.Id + 1}";
                 break;
             case "販売中だけを選択":

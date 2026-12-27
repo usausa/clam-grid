@@ -15,6 +15,10 @@ Layout, sorting, selection and touch handling run in C#, so the grid stays respo
 |:-:|:-:|:-:|
 | <img src="Document/sparkline.png" width="240" /> | <img src="Document/mvvm.png" width="240" /> | <img src="Document/columns.png" width="240" /> |
 
+| 📦 Inventory | 🚚 Shipments |
+|:-:|:-:|
+| <img src="Document/inventory.png" width="240" /> | <img src="Document/shipment.png" width="240" /> |
+
 ## 🚀 Quick Start
 
 Call `UseSkiaSharp()` when building the application.  

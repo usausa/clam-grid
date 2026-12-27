@@ -10,5 +10,7 @@ public enum ViewId
     GridQuality,
     GridInput,
     GridSparkline,
+    GridInventory,
+    GridShipment,
     TicketList
 }

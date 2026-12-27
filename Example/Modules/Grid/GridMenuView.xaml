@@ -13,7 +13,7 @@
              shell:ShellProperty.Function1Enabled="True">
 
     <Grid Style="{StaticResource MenuGrid}"
-          RowDefinitions="*,*,*,*,*,*,*">
+          RowDefinitions="*,*,*,*,*,*,*,*,*">
         <Button Grid.Row="0"
                 Style="{StaticResource MenuButton}"
                 Command="{Binding ForwardCommand}"
@@ -49,6 +49,16 @@
                 Command="{Binding ForwardCommand}"
                 CommandParameter="{x:Static modules:ViewId.GridSparkline}"
                 Text="7.Sparkline" />
+        <Button Grid.Row="7"
+                Style="{StaticResource ApplicationMenuButton}"
+                Command="{Binding ForwardCommand}"
+                CommandParameter="{x:Static modules:ViewId.GridInventory}"
+                Text="8.Inventory" />
+        <Button Grid.Row="8"
+                Style="{StaticResource ApplicationMenuButton}"
+                Command="{Binding ForwardCommand}"
+                CommandParameter="{x:Static modules:ViewId.GridShipment}"
+                Text="9.Shipment" />
     </Grid>
 
 </ContentView>
