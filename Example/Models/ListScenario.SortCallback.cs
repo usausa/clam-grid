@@ -28,7 +28,7 @@ public sealed partial record ListScenario
         return sorted is null ? rows : sorted;
     }
 
-    private static IOrderedEnumerable<TicketRow> Append<TValue>(IReadOnlyList<TicketRow> rows, IOrderedEnumerable<TicketRow>? sorted, Func<TicketRow, TValue> selector, bool descending, IComparer<TValue> comparer) => sorted is null
+    private static IOrderedEnumerable<TicketRow> Append<TValue>(IEnumerable<TicketRow> rows, IOrderedEnumerable<TicketRow>? sorted, Func<TicketRow, TValue> selector, bool descending, IComparer<TValue> comparer) => sorted is null
         ? descending ? rows.OrderByDescending(selector, comparer) : rows.OrderBy(selector, comparer)
         : descending ? sorted.ThenByDescending(selector, comparer) : sorted.ThenBy(selector, comparer);
 }

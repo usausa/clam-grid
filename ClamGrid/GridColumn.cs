@@ -9,9 +9,9 @@ public sealed record GridColumn
 {
     public string Key { get; set; } = String.Empty;
 
-    public string Header { get; set; } = String.Empty;
+    public string Header { get; set => field = value ?? throw new ArgumentNullException(nameof(value)); } = String.Empty;
 
-    public IGridValueAccessor ValueAccessor { get; set; } = GridUnresolvedValueAccessor.Instance;
+    public IGridValueAccessor ValueAccessor { get; set => field = value ?? throw new ArgumentNullException(nameof(value)); } = GridUnresolvedValueAccessor.Instance;
 
     public GridColumnWidth Width { get; set; } = GridColumnWidth.Auto;
 

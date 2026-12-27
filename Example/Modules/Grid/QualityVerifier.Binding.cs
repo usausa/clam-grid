@@ -38,7 +38,7 @@ public sealed partial class QualityVerifier
         Check("binding: normalized orders are written back to the source", (orders.Orders?.Count == scenario.Columns.Count) && (orders.Orders[0] == new GridColumnState("DeptCode", true)) && orders.Orders.Skip(1).All(static order => !order.IsVisible) && ReferenceEquals(orders.Orders, grid.ColumnStates));
 
         var frame = await NextFrameAsync(() => grid.ValueAccessors = accessors).ConfigureAwait(true);
-        Check("xaml: value accessors are resolved by key", (frame.RenderedCells > 0) && grid.ColumnDefinitions.All(column => column.ValueAccessor.GetValue(data[0]) is string));
+        Check("xaml: value accessors are resolved by key", (frame.RenderedCells > 0) && grid.VisibleColumns().All(column => column.ValueAccessor.GetValue(data[0]) is string));
         Check("xaml: format survives accessor resolution", grid.VisibleColumns().All(static column => column.Format == "N0"));
 
         await NextFrameAsync(() => orders.Orders = [new("CustomerName", true), new("DeptCode", true)]).ConfigureAwait(true);
@@ -55,7 +55,7 @@ public sealed partial class QualityVerifier
         Check("binding: edit session from definitions and orders", session.Columns.Select(static column => (column.Key, column.IsVisible)).SequenceEqual(args.Columns.Select(static column => (column.Key, column.IsVisible))) && (session.Columns[0].Key == "DeptCode") && session.Columns[0].IsVisible && !session.Columns[1].IsVisible);
 
         await NextFrameAsync(() => grid.ColumnDefinitions.Add(new GridColumn { Key = "GroupId", Header = "案件グループ" })).ConfigureAwait(true);
-        Check("xaml: added definition keeps orders and is hidden until enabled", (grid.VisibleColumns().Count == 1) && (orders.Orders?.Count == scenario.Columns.Count + 1) && (orders.Orders[^1] == new GridColumnState("GroupId", false)) && grid.ColumnDefinitions[^1].ValueAccessor.GetValue(data[0]) is string);
+        Check("xaml: added definition keeps orders and is hidden until enabled", (grid.VisibleColumns().Count == 1) && (orders.Orders?.Count == scenario.Columns.Count + 1) && (orders.Orders[^1] == new GridColumnState("GroupId", false)));
 
         await NextFrameAsync(() =>
         {

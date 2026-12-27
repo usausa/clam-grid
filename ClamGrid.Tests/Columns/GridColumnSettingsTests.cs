@@ -71,8 +71,8 @@ public sealed class GridColumnSettingsTests
         GridColumnState[] states = [new("b", true) { Width = 60 }, new("a", true) { Width = 150 }, new("c", false) { Width = 90 }];
 
         // Act
-        var visible = GridColumnSettings.Arrange(catalog, states);
-        var declared = GridColumnSettings.Arrange(catalog, [new GridColumnState("c", true)]);
+        var visible = GridColumnSettings.Arrange(catalog, states, null);
+        var declared = GridColumnSettings.Arrange(catalog, [new GridColumnState("c", true)], null);
 
         // Assert
         Assert.Equal(["b", "a"], visible.Select(static column => column.Key));

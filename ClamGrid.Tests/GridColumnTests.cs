@@ -20,4 +20,16 @@ public sealed class GridColumnTests
         // Assert
         Assert.Equal(0d, column.MinWidth);
     }
+
+    [Fact]
+    public void HeaderAndValueAccessorMustNotBeNull()
+    {
+        // Arrange
+        var column = new GridColumn { Header = "Name" };
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() => column.Header = null!);
+        Assert.Throws<ArgumentNullException>(() => column.ValueAccessor = null!);
+        Assert.Equal("Name", column.Header);
+    }
 }

@@ -7,9 +7,9 @@ using ClamGrid.Columns;
 [ContentProperty(nameof(ColumnDefinitions))]
 public partial class ClamGridView
 {
-    public static readonly BindableProperty ValueAccessorsProperty = BindableProperty.Create(nameof(ValueAccessors), typeof(IGridValueAccessorProvider), typeof(ClamGridView), propertyChanged: OnValueAccessorsChanged);
+    public static readonly BindableProperty ValueAccessorsProperty = BindableProperty.Create(nameof(ValueAccessors), typeof(IGridValueAccessorProvider), typeof(ClamGridView), validateValue: static (bindable, value) => ((ClamGridView)bindable).ValidateValueAccessors((IGridValueAccessorProvider?)value), propertyChanged: OnValueAccessorsChanged);
     public static readonly BindableProperty FrozenColumnCountProperty = BindableProperty.Create(nameof(FrozenColumnCount), typeof(int), typeof(ClamGridView), 0, validateValue: static (_, value) => ValidateCount(value, nameof(FrozenColumnCount)), propertyChanged: OnFrozenColumnCountChanged);
-    public static readonly BindableProperty ColumnStatesProperty = BindableProperty.Create(nameof(ColumnStates), typeof(IReadOnlyList<GridColumnState>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, propertyChanged: OnColumnStatesChanged);
+    public static readonly BindableProperty ColumnStatesProperty = BindableProperty.Create(nameof(ColumnStates), typeof(IReadOnlyList<GridColumnState>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, validateValue: static (_, value) => ValidateItems(value, nameof(ColumnStates)), propertyChanged: OnColumnStatesChanged);
 
     private GridColumn[] columnCatalog = [];
     private GridColumnState[] columnStates = [];
@@ -31,7 +31,7 @@ public partial class ClamGridView
         }
     }
 
-    // Resolves the value accessor of columns declared without one by key
+    // Resolves the value accessor of columns declared without one by key; the definitions keep theirs unresolved
     public IGridValueAccessorProvider? ValueAccessors
     {
         get => (IGridValueAccessorProvider?)GetValue(ValueAccessorsProperty);
@@ -90,7 +90,7 @@ public partial class ClamGridView
     private static void OnValueAccessorsChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
         var grid = (ClamGridView)bindable;
-        if (grid.BeginChange() && grid.ResolveValueAccessors(grid.ColumnDefinitions))
+        if (grid.BeginChange())
         {
             grid.CancelInput();
             grid.InvalidateColumns();
@@ -100,7 +100,20 @@ public partial class ClamGridView
     private static bool ValidateCount(object? value, string name) =>
         (value is not int count) || (count >= 0) ? true : throw new ArgumentOutOfRangeException(name, value, "The value must be zero or more.");
 
-    // Accessors are resolved at once so an unregistered key is reported where the column is declared
+    // An unregistered key is reported where the column is declared or the provider is set
+    private bool ValidateValueAccessors(IGridValueAccessorProvider? provider)
+    {
+        if (!disposed && (provider is not null))
+        {
+            foreach (var column in ColumnDefinitions)
+            {
+                GridColumnSettings.ResolveValueAccessor(column, provider);
+            }
+        }
+
+        return true;
+    }
+
     private void OnColumnDefinitionsChanged(object? sender, EventArgs e)
     {
         if (!BeginChange())
@@ -108,7 +121,7 @@ public partial class ClamGridView
             return;
         }
 
-        ResolveValueAccessors(ColumnDefinitions);
+        ValidateValueAccessors(ValueAccessors);
         CancelInput();
         InvalidateColumns();
     }
@@ -130,10 +143,9 @@ public partial class ClamGridView
         columnsDirty = false;
         var catalog = ColumnDefinitions.ToArray();
         var states = GridColumnSettings.Normalize(catalog, requestedStates);
-        ResolveValueAccessors(catalog);
         columnCatalog = catalog;
         columnStates = states;
-        visibleColumns = GridColumnSettings.Arrange(catalog, states);
+        visibleColumns = GridColumnSettings.Arrange(catalog, states, ValueAccessors);
         PublishColumnStates();
     }
 
@@ -162,25 +174,5 @@ public partial class ClamGridView
         {
             publishingStates = false;
         }
-    }
-
-    private bool ResolveValueAccessors(IEnumerable<GridColumn> catalog)
-    {
-        if (ValueAccessors is not { } provider)
-        {
-            return false;
-        }
-
-        var resolved = false;
-        foreach (var column in catalog)
-        {
-            if (!column.IsResolved)
-            {
-                column.ValueAccessor = provider.GetValueAccessor(column.Key) ?? throw new InvalidOperationException($"The value accessor is not registered. key=[{column.Key}]");
-                resolved = true;
-            }
-        }
-
-        return resolved;
     }
 }

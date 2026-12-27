@@ -117,6 +117,11 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     }
 
     public GridDataView(IEnumerable source, Func<T, object?>? keySelector = null)
+        : this(source, keySelector, true)
+    {
+    }
+
+    internal GridDataView(IEnumerable source, Func<T, object?>? keySelector, bool connect)
     {
         ArgumentNullException.ThrowIfNull(source);
         this.source = source;
@@ -126,7 +131,10 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         selected = [with(RowKeyComparer)];
         SelectionMode = GridSelectionMode.MultipleToggle;
         Synchronize(GridDataChangeKind.Reset);
-        Connect();
+        if (connect)
+        {
+            Connect();
+        }
     }
 
     //--------------------------------------------------------------------------------
@@ -811,7 +819,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
     }
 
-    private void Connect()
+    internal void Connect()
     {
         if (source is INotifyCollectionChanged notifier)
         {

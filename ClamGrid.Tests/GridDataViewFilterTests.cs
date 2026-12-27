@@ -199,7 +199,7 @@ public sealed class GridDataViewFilterTests
         Assert.True(mover.CanMove);
     }
 
-    private static int[] Ids(GridDataView<Row> view) => view.Select(static row => row.Id).ToArray();
+    private static int[] Ids(IEnumerable<Row> view) => view.Select(static row => row.Id).ToArray();
 
     private static ObservableCollection<Row> Rows(int count) => [with(Enumerable.Range(0, count).Select(static id => new Row(id, $"row{id}")))];
 

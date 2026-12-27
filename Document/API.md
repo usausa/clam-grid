@@ -6,10 +6,10 @@
 
 | Name | Type | Default | Bindable | Description |
 |---|---|---|:-:|---|
-| `ItemsSource` | `IEnumerable?` | `null` | ✓ | Rows; an `IGridDataView` is used as is, other sources are wrapped in an owned `GridDataView<object>` |
+| `ItemsSource` | `IEnumerable?` | `null` | ✓ | Rows; an `IGridDataView` is used as is, other sources are wrapped in an owned `GridDataView<object>`. Each row must be a different object of a reference type; `null`, a value type and the same object twice throw `ArgumentException` |
 | `DataView` | `IGridDataView?` | | | Data view that owns rows, selection and sort state |
 | `ColumnDefinitions` | `GridColumnCollection` | | | All definitions including hidden columns, declared as XAML content |
-| `ValueAccessors` | `IGridValueAccessorProvider?` | `null` | ✓ | Resolves the accessor of columns declared without one by `Key` |
+| `ValueAccessors` | `IGridValueAccessorProvider?` | `null` | ✓ | Resolves the accessor of columns declared without one by `Key`. The definitions are not changed, so the provider can be replaced and the definitions can be used in other grids. A key it does not know throws `InvalidOperationException` |
 | `ColumnStates` | `IReadOnlyList<GridColumnState>` | `[]` | ✓ TwoWay | Visibility, order and saved width of all columns; a dragged width is saved here instead of the definition, the normalized value is written back and `null` restores the defaults including the declared widths |
 | `FrozenColumnCount` | `int` | `0` | ✓ | Leading columns that stay in place while the others scroll; when they do not fit, only the leading columns whose total width is less than the body stay frozen and the value is kept. A negative value throws `ArgumentOutOfRangeException` |
 | `SortOrders` | `IReadOnlyList<GridSortOrder>` | `[]` | ✓ TwoWay | Sort keys and directions; applied to the data view and written back after every sort, an empty list clears the sort and `null` leaves the view unchanged |
@@ -93,8 +93,8 @@ After `Dispose()`, property changes are ignored and the methods that change the 
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `Key` | `string` | `""` | Unique identifier used by `ColumnStates`, `ValueAccessors` and sorting |
-| `Header` | `string` | `""` | Header text; line breaks (`&#10;` in XAML) split it into lines that are centered and truncated one by one |
-| `ValueAccessor` | `IGridValueAccessor` | unresolved | Typed getter and optional setter; resolved by `Key` from `ValueAccessors` when omitted |
+| `Header` | `string` | `""` | Header text; line breaks (`&#10;` in XAML) split it into lines that are centered and truncated one by one; `null` throws `ArgumentNullException` |
+| `ValueAccessor` | `IGridValueAccessor` | unresolved | Typed getter and optional setter; resolved by `Key` from `ValueAccessors` when omitted, and still unresolved in the definition afterwards; `null` throws `ArgumentNullException` |
 | `Width` | `GridColumnWidth` | `Auto` | `Auto`, `Absolute(dip)` or `Star(weight)`; in XAML `Auto`, `85`, `*` or `2*` |
 | `MinWidth` | `double` | `40` | Lower bound of the width for `Auto`, `Absolute` and `Star`, saved widths and resizing; a negative or non-finite value throws `ArgumentOutOfRangeException` |
 | `Alignment` | `TextAlignment` | `Start` | Cell text alignment |
@@ -167,7 +167,9 @@ An entry of `ColumnStates`, also produced by `GridColumnEditSession.Export()`.
 | `IsVisible` | `bool` | Whether the column is shown |
 | `Width` | `double?` | Absolute width in DIP saved by a drag on the header boundary, kept while the column is hidden; `null` uses the width of the definition and `GridColumnOption.Width` edits it in a settings screen |
 
+A `null` in `ColumnStates`, `SortOrders` or `SelectedKeys` throws `ArgumentNullException`. A value refused with an exception is not stored, and the property can be set again.  
 Changing `ColumnDefinitions` or `ColumnStates` is folded into one arrangement, which runs when the grid is drawn or when `ColumnStates` is read. The visible columns in display order are `ColumnStates` where `IsVisible`, and their effective width is `Width` of the state or the declared width of the definition when it is `null`.  
+A definition does not notify its changes, so replace it with a copy, `ColumnDefinitions[i] = column with { … }`.  
 
 ## 🎨 Appearance
 
@@ -229,7 +231,7 @@ The library ships a `ResourceDictionary` whose keyed style carries both themes w
 
 | Member | Description |
 |---|---|
-| `GridDataView(IEnumerable source, Func<T, object?>? keySelector)` | Wraps the rows; the selection follows the key, so it survives sorting, refreshes and a reload of the rows, and `INotifyCollectionChanged` / `INotifyPropertyChanged` sources are tracked |
+| `GridDataView(IEnumerable source, Func<T, object?>? keySelector)` | Wraps the rows; a `null` row, and a key that is `null` or used twice, throw `ArgumentException`, and without `keySelector` the row itself is the key. The selection follows the key, so it survives sorting, refreshes and a reload of the rows, and `INotifyCollectionChanged` / `INotifyPropertyChanged` sources are tracked |
 | `Count`, `this[int]`, `SourceCount`, `SelectedCount`, `SelectedItems`, `SelectedKeys`, `SortOrders`, `SelectionMode` | State for binding and logic; `Count` and the indexes cover the rows the filter keeps, `SourceCount` all rows |
 | `Filter` | `Func<T, bool>?` that hides the rows it rejects; it runs again on source and row changes, hidden rows lose their selection, and it survives `SetSource` like the sort. Hidden rows keep their place in the sort, so sort callbacks receive them as well |
 | `SetSelected`, `TryToggleSelection`, `SetSelectedKeys(keys)`, `SelectAll`, `ClearSelection`, `UpdateSelection(predicate)` | Selection API; `SetSelectedKeys` replaces the selection with the rows of the given keys, drops the keys without a row, and returns `false` without applying anything while a notification is running |

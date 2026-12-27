@@ -13,13 +13,14 @@ using SkiaSharp.Views.Maui.Controls;
 
 public partial class ClamGridView : SKCanvasView, IDisposable
 {
-    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(ClamGridView), propertyChanged: OnItemsSourceChanged);
-    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(GridSelectionMode), typeof(ClamGridView), GridSelectionMode.MultipleToggle, propertyChanged: OnSelectionModeChanged);
+    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(ClamGridView), validateValue: static (bindable, value) => ((ClamGridView)bindable).PrepareDataView((IEnumerable?)value), propertyChanged: OnItemsSourceChanged);
+    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(GridSelectionMode), typeof(ClamGridView), GridSelectionMode.MultipleToggle, validateValue: static (_, value) => ValidateSelectionMode(value, nameof(SelectionMode)), propertyChanged: OnSelectionModeChanged);
     public static readonly BindableProperty EmptyTextProperty = BindableProperty.Create(nameof(EmptyText), typeof(string), typeof(ClamGridView), propertyChanged: OnEmptyTextChanged);
 
     private static readonly SKColor AccentColor = new(0x25, 0x63, 0xEB);
 
     private GridDataView<object>? ownedDataView;
+    private GridDataView<object>? preparedDataView;
     private bool dataSubscribed;
     private long inputGeneration;
     private long lastResetVersion;
@@ -149,6 +150,8 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         UnsubscribeData();
         ownedDataView?.Dispose();
         ownedDataView = null;
+        preparedDataView?.Dispose();
+        preparedDataView = null;
         CancelInput(true);
         if (inputTimer is not null)
         {
@@ -563,6 +566,18 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         return true;
     }
 
+    // Rows that cannot be shown are refused before the value is stored; an exception after that would leave the property unusable
+    private bool PrepareDataView(IEnumerable? source)
+    {
+        preparedDataView = null;
+        if (BeginChange() && (source is not IGridDataView) && !Equals(source, ItemsSource))
+        {
+            preparedDataView = new GridDataView<object>(source ?? Array.Empty<object>(), null, false);
+        }
+
+        return true;
+    }
+
     private void SetDataSource(IEnumerable? source)
     {
         GridDataView<object>? owned = null;
@@ -573,11 +588,13 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         }
         else
         {
-            owned = new GridDataView<object>(source ?? Array.Empty<object>()) { SelectionMode = (GridSelectionMode)GetValue(SelectionModeProperty) };
+            owned = preparedDataView ?? new GridDataView<object>(source ?? Array.Empty<object>(), null, false);
+            preparedDataView = null;
+            owned.SelectionMode = (GridSelectionMode)GetValue(SelectionModeProperty);
             replacement = owned;
-            if (Handler is null)
+            if (Handler is not null)
             {
-                owned.Suspend();
+                owned.Connect();
             }
         }
 
@@ -621,6 +638,12 @@ public partial class ClamGridView : SKCanvasView, IDisposable
             view.SelectionMode = (GridSelectionMode)newValue;
         }
     }
+
+    private static bool ValidateSelectionMode(object? value, string name) =>
+        (value is not GridSelectionMode mode) || Enum.IsDefined(mode) ? true : throw new ArgumentOutOfRangeException(name, value, "The selection mode is not defined.");
+
+    private static bool ValidateItems(object? value, string name) =>
+        (value is IEnumerable<object?> items) && items.Contains(null) ? throw new ArgumentNullException(name, "The items must not be null.") : true;
 
     private static void OnEmptyTextChanged(BindableObject bindable, object oldValue, object newValue)
     {

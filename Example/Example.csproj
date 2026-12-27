@@ -48,7 +48,7 @@
 
   <ItemGroup>
     <PackageReference Include="BunnyTail.DependencyInjection" Version="2.3.0" />
-    <PackageReference Include="Components.Maui.Controls" Version="2.2.0" />
+    <PackageReference Include="Components.Maui.Controls" Version="2.3.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">none</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">all</PrivateAssets>
@@ -61,9 +61,9 @@
     <PackageReference Include="Usa.Smart.Maui" Version="3.2.0" />
     <PackageReference Include="Usa.Smart.Maui.Extensions" Version="3.2.0" />
     <PackageReference Include="Usa.Smart.Mvvm" Version="3.0.0" />
-    <PackageReference Include="Usa.Smart.Navigation" Version="3.23.0" />
-    <PackageReference Include="Usa.Smart.Navigation.Extensions.DependencyInjection" Version="3.23.0" />
-    <PackageReference Include="Usa.Smart.Navigation.Maui" Version="3.23.0" />
+    <PackageReference Include="Usa.Smart.Navigation" Version="3.24.0" />
+    <PackageReference Include="Usa.Smart.Navigation.Extensions.DependencyInjection" Version="3.24.0" />
+    <PackageReference Include="Usa.Smart.Navigation.Maui" Version="3.24.0" />
   </ItemGroup>
 
 </Project>

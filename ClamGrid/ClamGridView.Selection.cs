@@ -4,7 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 
 public partial class ClamGridView
 {
-    public static readonly BindableProperty SelectedKeysProperty = BindableProperty.Create(nameof(SelectedKeys), typeof(IReadOnlyList<object>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, propertyChanged: OnSelectedKeysChanged);
+    public static readonly BindableProperty SelectedKeysProperty = BindableProperty.Create(nameof(SelectedKeys), typeof(IReadOnlyList<object>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, validateValue: static (_, value) => ValidateItems(value, nameof(SelectedKeys)), propertyChanged: OnSelectedKeysChanged);
 
     private object[]? requestedSelectedKeys;
     private bool applyingSelectedKeys;
