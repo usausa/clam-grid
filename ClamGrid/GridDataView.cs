@@ -70,6 +70,8 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
 
     bool IGridDataViewLifetime.IsDisposed => disposed;
 
+    bool IGridDataViewLifetime.CanAccess => !disposed && (Environment.CurrentManagedThreadId == ownerThread);
+
     public GridSelectionMode SelectionMode
     {
         get;
@@ -1018,6 +1020,8 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         connected = false;
     }
 
+    void IGridDataViewLifetime.RequireMutation() => RequireMutation();
+
     private void RequireMutation()
     {
         RequireAccess();
@@ -1026,6 +1030,8 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
             throw new InvalidOperationException("Reentrant view mutations are not supported; defer them until the notification returns.");
         }
     }
+
+    void IGridDataViewLifetime.RequireAccess() => RequireAccess();
 
     private void RequireAccess()
     {

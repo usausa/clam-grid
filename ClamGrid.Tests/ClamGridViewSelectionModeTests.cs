@@ -175,6 +175,86 @@ public sealed class ClamGridViewSelectionModeTests
         Assert.Equal(GridSelectionMode.SingleToggle, view.SelectionMode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AModeRefusedInsideANotificationLeavesThePropertyUsable(bool attached)
+    {
+        // Arrange
+        using var view = CreateView(GridSelectionMode.MultipleToggle);
+        using var grid = new TestGridView();
+        if (attached)
+        {
+            grid.Attach(300, 200);
+        }
+
+        grid.ItemsSource = view;
+        var results = grid.RunInsideNotification(view, static x => x.SelectionMode = GridSelectionMode.SingleToggle);
+
+        // Act
+        view.SetSelected(0, true);
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(Assert.Single(results));
+        Assert.Equal(GridSelectionMode.MultipleToggle, grid.GetValue(ClamGridView.SelectionModeProperty));
+        Assert.Equal(GridSelectionMode.MultipleToggle, view.SelectionMode);
+
+        // Act
+        grid.SelectionMode = GridSelectionMode.None;
+
+        // Assert
+        Assert.Equal(GridSelectionMode.None, grid.GetValue(ClamGridView.SelectionModeProperty));
+        Assert.Equal(GridSelectionMode.None, view.SelectionMode);
+    }
+
+    [Fact]
+    public void TheModeOfTheViewIsAcceptedInsideANotification()
+    {
+        // Arrange
+        using var view = CreateView(GridSelectionMode.SingleToggle);
+        using var next = CreateView(GridSelectionMode.MultipleToggle);
+        using var grid = new TestGridView();
+        grid.ItemsSource = view;
+        var results = grid.RunInsideNotification(view, static x => x.SelectionMode = GridSelectionMode.SingleToggle);
+
+        // Act
+        view.SetSelected(0, true);
+        grid.ItemsSource = next;
+
+        // Assert
+        Assert.Null(Assert.Single(results));
+        Assert.Equal(GridSelectionMode.SingleToggle, next.SelectionMode);
+    }
+
+    [Fact]
+    public void AModeRefusedByADisposedViewLeavesThePropertyUsable()
+    {
+        // Arrange
+        var disposed = CreateView(GridSelectionMode.SingleToggle);
+        using var next = CreateView(GridSelectionMode.None);
+        using var grid = new TestGridView();
+        grid.ItemsSource = disposed;
+        disposed.Dispose();
+
+        // Act & Assert
+        Assert.Throws<ObjectDisposedException>(() => grid.SelectionMode = GridSelectionMode.MultipleToggle);
+        Assert.Equal(GridSelectionMode.SingleToggle, grid.GetValue(ClamGridView.SelectionModeProperty));
+
+        // Act
+        grid.ItemsSource = next;
+
+        // Assert
+        Assert.Equal(GridSelectionMode.None, grid.SelectionMode);
+        Assert.Equal(GridSelectionMode.None, next.SelectionMode);
+
+        // Act
+        grid.SelectionMode = GridSelectionMode.MultipleToggle;
+
+        // Assert
+        Assert.Equal(GridSelectionMode.MultipleToggle, grid.SelectionMode);
+        Assert.Equal(GridSelectionMode.MultipleToggle, next.SelectionMode);
+    }
+
     private static GridDataView<object> CreateView(GridSelectionMode mode) => new(new[] { new object(), new object() }) { SelectionMode = mode };
 
     private sealed class Model : INotifyPropertyChanged

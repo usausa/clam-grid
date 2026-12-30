@@ -3,18 +3,19 @@ namespace ClamGrid;
 using System.Diagnostics.CodeAnalysis;
 
 using ClamGrid.Columns;
+using ClamGrid.Rendering;
 
 [ContentProperty(nameof(ColumnDefinitions))]
 public partial class ClamGridView
 {
     public static readonly BindableProperty ValueAccessorsProperty = BindableProperty.Create(nameof(ValueAccessors), typeof(IGridValueAccessorProvider), typeof(ClamGridView), validateValue: static (bindable, value) => ((ClamGridView)bindable).ValidateValueAccessors((IGridValueAccessorProvider?)value), propertyChanged: OnValueAccessorsChanged);
-    public static readonly BindableProperty FrozenColumnCountProperty = BindableProperty.Create(nameof(FrozenColumnCount), typeof(int), typeof(ClamGridView), 0, validateValue: static (_, value) => ValidateCount(value, nameof(FrozenColumnCount)), propertyChanged: OnFrozenColumnCountChanged);
-    public static readonly BindableProperty ColumnStatesProperty = BindableProperty.Create(nameof(ColumnStates), typeof(IReadOnlyList<GridColumnState>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, validateValue: static (_, value) => ValidateItems(value, nameof(ColumnStates)), propertyChanged: OnColumnStatesChanged);
+    public static readonly BindableProperty FrozenColumnCountProperty = BindableProperty.Create(nameof(FrozenColumnCount), typeof(int), typeof(ClamGridView), 0, validateValue: static (bindable, value) => ValidateCount(bindable, value, nameof(FrozenColumnCount)), propertyChanged: OnFrozenColumnCountChanged);
+    public static readonly BindableProperty ColumnStatesProperty = BindableProperty.Create(nameof(ColumnStates), typeof(IReadOnlyList<GridColumnState>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, validateValue: static (bindable, value) => ValidateItems(value, nameof(ColumnStates)) && (((ClamGridView)bindable).publishingStates || ValidateChange(bindable, value)), propertyChanged: OnColumnStatesChanged);
 
     private GridColumn[] columnCatalog = [];
     private GridColumnState[] columnStates = [];
     private GridColumnState[]? requestedStates;
-    private GridColumn[] visibleColumns = [];
+    private GridArrangedColumn[] visibleColumns = [];
     private bool columnsDirty = true;
     private bool publishingStates;
 
@@ -22,7 +23,7 @@ public partial class ClamGridView
     public GridColumnCollection ColumnDefinitions { get; } = [];
 
     // Visible columns in display order, built from the definitions and the states
-    internal IReadOnlyList<GridColumn> ArrangedColumns
+    internal IReadOnlyList<GridArrangedColumn> ArrangedColumns
     {
         get
         {
@@ -97,21 +98,29 @@ public partial class ClamGridView
         }
     }
 
-    private static bool ValidateCount(object? value, string name) =>
-        (value is not int count) || (count >= 0) ? true : throw new ArgumentOutOfRangeException(name, value, "The value must be zero or more.");
+    private static bool ValidateCount(BindableObject bindable, object? value, string name) =>
+        (value is not int count) || (count >= 0) ? ValidateChange(bindable, value) : throw new ArgumentOutOfRangeException(name, value, "The value must be zero or more.");
 
     // An unregistered key is reported where the column is declared or the provider is set
     private bool ValidateValueAccessors(IGridValueAccessorProvider? provider)
     {
-        if (!disposed && (provider is not null))
+        if (BeginChange() && (provider is not null))
         {
             foreach (var column in ColumnDefinitions)
             {
-                GridColumnSettings.ResolveValueAccessor(column, provider);
+                GridColumnSettings.ResolveValueAccessor(column, column.Key, provider);
             }
         }
 
         return true;
+    }
+
+    internal void ValidateValueAccessor(GridColumn column, string key)
+    {
+        if (ValueAccessors is { } provider)
+        {
+            GridColumnSettings.ResolveValueAccessor(column, key, provider);
+        }
     }
 
     private void OnColumnDefinitionsChanged(object? sender, EventArgs e)
@@ -124,6 +133,26 @@ public partial class ClamGridView
         ValidateValueAccessors(ValueAccessors);
         CancelInput();
         InvalidateColumns();
+    }
+
+    internal void OnColumnDefinitionChanged(GridColumn column)
+    {
+        BeginChange();
+        ValidateValueAccessor(column, column.Key);
+        CancelInput();
+        InvalidateColumns();
+    }
+
+    internal void OnColumnAppearanceChanged(GridColumn column)
+    {
+        BeginChange();
+        CancelInput();
+        if (!columnsDirty)
+        {
+            Array.Find(visibleColumns, x => ReferenceEquals(x.Definition, column))?.UpdateAppearance();
+        }
+
+        InvalidateSurface();
     }
 
     private void InvalidateColumns()
@@ -146,6 +175,8 @@ public partial class ClamGridView
         columnCatalog = catalog;
         columnStates = states;
         visibleColumns = GridColumnSettings.Arrange(catalog, states, ValueAccessors);
+        HeaderLineCount = catalog.Select(static column => GridRenderer.GetTextLines(column.Header).Length).Append(1).Max();
+        CellLineCount = catalog.Select(static column => column.LineCount).Append(1).Max();
         PublishColumnStates();
     }
 

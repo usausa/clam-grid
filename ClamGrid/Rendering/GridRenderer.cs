@@ -2,6 +2,7 @@ namespace ClamGrid.Rendering;
 
 using System.Globalization;
 
+using ClamGrid.Columns;
 using ClamGrid.Layout;
 
 using SkiaExtension;
@@ -41,10 +42,10 @@ internal sealed class GridRenderer : IDisposable
 
     public void UpdateStyle(GridStyle value) => style = value;
 
-    public static string GetCellText(GridColumn column, object? value) =>
+    public static string GetCellText(GridArrangedColumn column, object? value) =>
         column.TextFormat.Format(column.Converter is { } converter ? converter.Convert(value, typeof(string), null, CultureInfo.CurrentCulture) : value, CultureInfo.CurrentCulture);
 
-    public double[] MeasureColumns(IReadOnlyList<GridColumn> columns, IReadOnlyList<object> items, double availableWidth, int sampleSize, IGridDataView? dataView)
+    public double[] MeasureColumns(IReadOnlyList<GridArrangedColumn> columns, IReadOnlyList<object> items, double availableWidth, int sampleSize, IGridDataView? dataView)
     {
         var specs = new GridColumnWidthSpec[columns.Count];
         for (var columnIndex = 0; columnIndex < columns.Count; columnIndex++)
@@ -69,7 +70,7 @@ internal sealed class GridRenderer : IDisposable
     // Text lines with the vertical padding; a single line gives the automatic row height
     public double GetAutoHeight(int lines) => Math.Ceiling((TextLineHeight * Math.Max(1, lines)) + (style.VerticalPadding * 2));
 
-    public int Render(SKCanvas canvas, GridLayout layout, IReadOnlyList<GridColumn> columns, IReadOnlyList<object> items, IGridDataView? dataView, bool showRowHandles)
+    public int Render(SKCanvas canvas, GridLayout layout, IReadOnlyList<GridArrangedColumn> columns, IReadOnlyList<object> items, IGridDataView? dataView, bool showRowHandles)
     {
         var rows = layout.VisibleRows;
         if (rowStates.Length < rows.Count)
@@ -133,7 +134,7 @@ internal sealed class GridRenderer : IDisposable
     public void DrawEmptyText(SKCanvas canvas, string value, GridLayout layout) => DrawText(canvas, layout.BodyBounds, value, TextAlignment.Center, style.EmptyTextColor);
 
     // Scrolling and frozen columns are painted in separate passes with their own clip so frozen cells cover scrolled ones
-    private int RenderCells(SKCanvas canvas, GridLayout layout, GridRect clip, GridIndexRange range, IReadOnlyList<GridColumn> columns, IReadOnlyList<object> items, GridIndexRange rows, RowState[] states)
+    private int RenderCells(SKCanvas canvas, GridLayout layout, GridRect clip, GridIndexRange range, IReadOnlyList<GridArrangedColumn> columns, IReadOnlyList<object> items, GridIndexRange rows, RowState[] states)
     {
         if (clip.IsEmpty || (range.Count == 0))
         {
@@ -158,11 +159,11 @@ internal sealed class GridRenderer : IDisposable
                 var plainText = (style.CellColors is null) && (definition.CellPainter is null) && !definition.IsBoolean;
                 var value = plainText ? null : definition.ValueAccessor.GetValue(items[row]);
                 var colors = new GridColors(state.Selected ? style.SelectedTextColor : definition.TextColor ?? style.TextColor, GetCellBackground(style, definition, row, state.Background));
-                colors = colors.Apply(style.CellColors?.Invoke(new GridCellColorContext(items[row], row, definition, column, value, state.Selected, colors)) ?? default);
+                colors = colors.Apply(style.CellColors?.Invoke(new GridCellColorContext(items[row], row, definition.Definition, column, value, state.Selected, colors)) ?? default);
                 Fill(canvas, rect, colors.Background!);
                 if (definition.CellPainter is { } painter)
                 {
-                    PaintCell(canvas, painter, new GridCellPaintContext(ToSkRect(rect), items[row], row, definition, column, value, state.Selected, colors));
+                    PaintCell(canvas, painter, new GridCellPaintContext(ToSkRect(rect), items[row], row, definition.Definition, column, value, state.Selected, colors));
                 }
                 else if (definition.IsBoolean)
                 {
@@ -182,7 +183,7 @@ internal sealed class GridRenderer : IDisposable
         return rendered;
     }
 
-    private void RenderHeaders(SKCanvas canvas, GridLayout layout, GridRect clip, GridIndexRange range, IReadOnlyList<GridColumn> columns, IGridDataView? dataView)
+    private void RenderHeaders(SKCanvas canvas, GridLayout layout, GridRect clip, GridIndexRange range, IReadOnlyList<GridArrangedColumn> columns, IGridDataView? dataView)
     {
         if (clip.IsEmpty || (range.Count == 0))
         {
@@ -204,7 +205,7 @@ internal sealed class GridRenderer : IDisposable
             var order = priority >= 0 ? dataView!.SortOrders[priority] : null;
             var background = priority == 0 ? order!.Descending ? style.DescendingHeaderBackground : style.AscendingHeaderBackground : definition.HeaderBackground ?? style.HeaderBackground;
             var colors = new GridColors(definition.HeaderTextColor ?? style.HeaderTextColor, background);
-            colors = colors.Apply(style.ColumnHeaderColors?.Invoke(new GridColumnHeaderColorContext(definition, column, order, priority, colors)) ?? default);
+            colors = colors.Apply(style.ColumnHeaderColors?.Invoke(new GridColumnHeaderColorContext(definition.Definition, column, order, priority, colors)) ?? default);
             Fill(canvas, rect, colors.Background!);
             DrawHeaderText(canvas, rect, definition.Header, GetHeaderMark(definition, dataView), colors.TextColor!);
             DrawLines(canvas, rect);
@@ -227,13 +228,13 @@ internal sealed class GridRenderer : IDisposable
         fonts.Dispose();
     }
 
-    private static int GetSortPriority(GridColumn column, IGridDataView? view)
+    private static int GetSortPriority(GridArrangedColumn column, IGridDataView? view)
     {
         if (column.AllowSorting && (view is not null))
         {
             for (var index = 0; index < view.SortOrders.Count; index++)
             {
-                if (view.SortOrders[index].Key == (column.SortKey ?? column.Key))
+                if (view.SortOrders[index].Key == column.SortKey)
                 {
                     return index;
                 }
@@ -244,7 +245,7 @@ internal sealed class GridRenderer : IDisposable
     }
 
     // Selection and row callback colors win over the column color, which wins over the alternating and base backgrounds
-    internal static Color GetCellBackground(GridStyle style, GridColumn column, int rowIndex, Color? rowBackground) =>
+    internal static Color GetCellBackground(GridStyle style, GridArrangedColumn column, int rowIndex, Color? rowBackground) =>
         rowBackground ?? column.Background ?? ((rowIndex % 2) == 1 ? style.AlternatingRowBackground : null) ?? style.Background;
 
     // Headers and corner texts use every line; cells use the first LineCount of them
@@ -254,7 +255,7 @@ internal sealed class GridRenderer : IDisposable
         style.RowHeaderText?.Invoke(new GridRowHeaderTextContext(item, rowIndex, selected)) ?? GetRowNumber(rowIndex);
 
     // The sort mark with the space that separates it from the header text, or an empty string
-    internal string GetHeaderMark(GridColumn column, IGridDataView? view)
+    internal string GetHeaderMark(GridArrangedColumn column, IGridDataView? view)
     {
         if (GetSortMarkKey(style, column, view) is not { } key)
         {
@@ -271,7 +272,7 @@ internal sealed class GridRenderer : IDisposable
     }
 
     // The primary key always gets a mark; secondary keys get a mark with their priority only with SortPriorityVisible
-    private static (bool Descending, int Number)? GetSortMarkKey(GridStyle style, GridColumn column, IGridDataView? view)
+    private static (bool Descending, int Number)? GetSortMarkKey(GridStyle style, GridArrangedColumn column, IGridDataView? view)
     {
         var priority = GetSortPriority(column, view);
         if ((priority < 0) || ((priority > 0) && !style.SortPriorityVisible))
@@ -308,12 +309,12 @@ internal sealed class GridRenderer : IDisposable
         canvas.RestoreToCount(count);
     }
 
-    private static string FormatCell(GridColumn column, object item) =>
+    private static string FormatCell(GridArrangedColumn column, object item) =>
         (column.Converter is null) && (column.ValueAccessor is IGridValueFormatter formatter) ? formatter.Format(item, column.TextFormat, CultureInfo.CurrentCulture) : GetCellText(column, column.ValueAccessor.GetValue(item));
 
     private float Measure(string text, bool header) => fonts.CreateText(text, fontSize, header).Width;
 
-    private float MeasureCell(GridColumn column, string text)
+    private float MeasureCell(GridArrangedColumn column, string text)
     {
         if (column.LineCount == 1)
         {
@@ -363,7 +364,7 @@ internal sealed class GridRenderer : IDisposable
     }
 
     // Lines are stacked from the vertical alignment and truncated on their own; LineCount caps them and 0 fits as many as the row height allows
-    private void DrawCellText(SKCanvas canvas, GridRect rect, string text, GridColumn column, Color color)
+    private void DrawCellText(SKCanvas canvas, GridRect rect, string text, GridArrangedColumn column, Color color)
     {
         var available = (float)(rect.Width - (style.HorizontalPadding * 2));
         if (rect.IsEmpty || (available <= 0) || (text.Length == 0))

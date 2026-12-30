@@ -25,7 +25,7 @@ public sealed class GridCellPainterTests
         using var canvas = new SKCanvas(bitmap);
 
         // Act
-        var rendered = renderer.Render(canvas, layout, columns, items, null, false);
+        var rendered = renderer.Render(canvas, layout, columns.Arrange(), items, null, false);
 
         // Assert
         Assert.Equal([1, 2, 3, 4, 5, 6], calls.Select(static x => x.RowIndex));
@@ -53,7 +53,7 @@ public sealed class GridCellPainterTests
         using var canvas = new SKCanvas(bitmap);
 
         // Act
-        renderer.Render(canvas, layout, columns, items, null, false);
+        renderer.Render(canvas, layout, columns.Arrange(), items, null, false);
 
         // Assert
         Assert.Equal([2, 2, 2, 0, 0, 0], calls.Select(static x => x.Column));
@@ -86,7 +86,7 @@ public sealed class GridCellPainterTests
         var saveCount = canvas.SaveCount;
 
         // Act
-        renderer.Render(canvas, layout, columns, items, null, false);
+        renderer.Render(canvas, layout, columns.Arrange(), items, null, false);
 
         // Assert
         Assert.Equal(3, states.Count);
@@ -104,8 +104,8 @@ public sealed class GridCellPainterTests
     {
         // Arrange
         var items = CreateItems(3);
-        GridColumn[] plain = [Column("text", null) with { ValueAccessor = new GridValueAccessor<Item, string>(static _ => "WWWWWW") }, Column("check", null) with { ValueAccessor = new GridValueAccessor<Item, bool>(static _ => true), IsBoolean = true }];
-        GridColumn[] painted = [plain[0] with { CellPainter = static (_, _) => { } }, plain[1] with { CellPainter = static (_, _) => { } }];
+        GridColumn[] plain = [new("text", "text", new GridValueAccessor<Item, string>(static _ => "WWWWWW")), new("check", "check", new GridValueAccessor<Item, bool>(static _ => true)) { IsBoolean = true }];
+        GridColumn[] painted = [new("text", "text", plain[0].ValueAccessor) { CellPainter = static (_, _) => { } }, new("check", "check", plain[1].ValueAccessor) { IsBoolean = true, CellPainter = static (_, _) => { } }];
         var layout = CreateLayout([150, 150], items.Length);
         using var renderer = CreateRenderer();
 
@@ -139,7 +139,7 @@ public sealed class GridCellPainterTests
         canvas.Scale(4);
 
         // Act
-        renderer.Render(canvas, layout, columns, items, null, false);
+        renderer.Render(canvas, layout, columns.Arrange(), items, null, false);
 
         // Assert
         Assert.Equal(SKColors.Red, bitmap.GetPixel(560, 80));
@@ -163,7 +163,7 @@ public sealed class GridCellPainterTests
         using var canvas = new SKCanvas(bitmap);
 
         // Act
-        renderer.Render(canvas, layout, columns, view.Items, view, false);
+        renderer.Render(canvas, layout, columns.Arrange(), view.Items, view, false);
 
         // Assert
         Assert.Equal([false, true, false], calls.Select(static x => x.IsSelected));
@@ -177,12 +177,14 @@ public sealed class GridCellPainterTests
     {
         // Arrange
         var items = CreateItems(3);
-        var column = new GridColumn("trend", "A", new GridValueAccessor<Item, string>(static _ => "WWWWWWWWWWWWWWWWWWWW")) { MinWidth = 0 };
+        var accessor = new GridValueAccessor<Item, string>(static _ => "WWWWWWWWWWWWWWWWWWWW");
+        var plain = new GridColumn("trend", "A", accessor) { MinWidth = 0 }.Arrange();
+        var painted = new GridColumn("trend", "A", accessor) { MinWidth = 0, CellPainter = static (_, _) => { } }.Arrange();
         using var renderer = CreateRenderer();
 
         // Act
-        var widths = renderer.MeasureColumns([column, column with { CellPainter = static (_, _) => { } }], items, 1000, 10, null);
-        var header = renderer.MeasureColumns([column], [], 1000, 10, null);
+        var widths = renderer.MeasureColumns([plain, painted], items, 1000, 10, null);
+        var header = renderer.MeasureColumns([plain], [], 1000, 10, null);
 
         // Assert
         Assert.True(widths[0] > widths[1]);
@@ -194,7 +196,7 @@ public sealed class GridCellPainterTests
     {
         // Arrange
         var items = CreateItems(100);
-        GridColumn[] columns = [Column("a", static (_, _) => { }), Column("b", static (_, _) => { })];
+        var columns = new[] { Column("a", static (_, _) => { }), Column("b", static (_, _) => { }) }.Arrange();
         var layout = CreateLayout([150, 150], items.Length);
         using var renderer = CreateRenderer();
         using var bitmap = new SKBitmap(ViewportWidth, ViewportHeight);
@@ -225,11 +227,11 @@ public sealed class GridCellPainterTests
 
     private static GridRenderer CreateRenderer() => new(new GridStyle { ScrollBarVisible = false });
 
-    private static (int Text, int Check) CountInkedPixels(GridRenderer renderer, GridLayout layout, GridColumn[] columns, Item[] items)
+    private static (int Text, int Check) CountInkedPixels(GridRenderer renderer, GridLayout layout, IEnumerable<GridColumn> columns, Item[] items)
     {
         using var bitmap = new SKBitmap(ViewportWidth, ViewportHeight);
         using var canvas = new SKCanvas(bitmap);
-        renderer.Render(canvas, layout, columns, items, null, false);
+        renderer.Render(canvas, layout, columns.Arrange(), items, null, false);
         return (Count(new SKRectI(0, 0, 149, 39)), Count(new SKRectI(150, 0, 299, 39)));
 
         int Count(SKRectI area)

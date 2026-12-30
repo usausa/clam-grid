@@ -4,7 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 
 public partial class ClamGridView
 {
-    public static readonly BindableProperty SortOrdersProperty = BindableProperty.Create(nameof(SortOrders), typeof(IReadOnlyList<GridSortOrder>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, validateValue: static (_, value) => ValidateItems(value, nameof(SortOrders)), propertyChanged: OnSortOrdersChanged);
+    public static readonly BindableProperty SortOrdersProperty = BindableProperty.Create(nameof(SortOrders), typeof(IReadOnlyList<GridSortOrder>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, validateValue: static (bindable, value) => ValidateItems(value, nameof(SortOrders)) && ((ClamGridView)bindable).PrepareSortOrders(value), propertyChanged: OnSortOrdersChanged);
     public static readonly BindableProperty SortCycleProperty = BindableProperty.Create(nameof(SortCycle), typeof(GridSortCycle), typeof(ClamGridView), GridSortCycle.AscendingDescending);
 
     private GridSortOrder[]? requestedSortOrders;
@@ -26,6 +26,16 @@ public partial class ClamGridView
         set => SetValue(SortCycleProperty, value);
     }
 
+    private bool PrepareSortOrders(object? value)
+    {
+        if (BeginChange() && (DataView is IGridDataViewLifetime { CanAccess: false } lifetime) && (value is IEnumerable<GridSortOrder> orders) && !orders.SequenceEqual(DataView.SortOrders))
+        {
+            lifetime.RequireAccess();
+        }
+
+        return true;
+    }
+
     private static void OnSortOrdersChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
         var grid = (ClamGridView)bindable;
@@ -43,6 +53,10 @@ public partial class ClamGridView
         }
     }
 
+    [MemberNotNullWhen(true, nameof(requestedSortOrders))]
+    private bool NeedsSortOrders(IGridDataView view) =>
+        (requestedSortOrders is { } orders) && (sortOrdersPending || (view.SortOrders.Count == 0)) && !orders.SequenceEqual(view.SortOrders);
+
     // Owned views wrap plain sources without sort keys, so requests wait for a real data view
     private void ApplyRequestedSortOrders()
     {
@@ -51,9 +65,9 @@ public partial class ClamGridView
             return;
         }
 
-        if ((requestedSortOrders is { } orders) && (sortOrdersPending || (view.SortOrders.Count == 0)) && !orders.SequenceEqual(view.SortOrders))
+        if (NeedsSortOrders(view))
         {
-            view.RestoreSortOrders(orders);
+            view.RestoreSortOrders(requestedSortOrders);
         }
 
         if ((requestedSortOrders is not null) || (view.SortOrders.Count > 0))

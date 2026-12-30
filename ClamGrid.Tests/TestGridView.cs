@@ -36,6 +36,28 @@ internal sealed class TestGridView : ClamGridView
 
     public void Release(double x, double y) => Send(SKTouchAction.Released, x, y);
 
+    public Exception? RunOnAnotherThread(Action<TestGridView> action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() => failure = Record.Exception(() => action(this)));
+        thread.Start();
+        thread.Join();
+        return failure;
+    }
+
+    public IReadOnlyList<Exception?> RunInsideNotification(IGridDataView view, Action<TestGridView> action)
+    {
+        var results = new List<Exception?>();
+        view.SelectionChanged += (_, _) =>
+        {
+            if (results.Count == 0)
+            {
+                results.Add(Record.Exception(() => action(this)));
+            }
+        };
+        return results;
+    }
+
     private void Send(SKTouchAction action, double x, double y) =>
         ((ISKCanvasView)this).OnTouch(new SKTouchEventArgs(nextPointer, action, new SKPoint((float)x, (float)y), action != SKTouchAction.Released));
 }

@@ -2,15 +2,16 @@ namespace ClamGrid;
 
 using System.Windows.Input;
 
+using ClamGrid.Columns;
 using ClamGrid.Layout;
 
 using SkiaSharp;
 
 public partial class ClamGridView
 {
-    public static readonly BindableProperty IsReadOnlyProperty = BindableProperty.Create(nameof(IsReadOnly), typeof(bool), typeof(ClamGridView), true, propertyChanged: OnInputOptionChanged);
-    public static readonly BindableProperty AllowRowDraggingProperty = BindableProperty.Create(nameof(AllowRowDragging), typeof(bool), typeof(ClamGridView), false, propertyChanged: OnInputOptionChanged);
-    public static readonly BindableProperty RowMoverProperty = BindableProperty.Create(nameof(RowMover), typeof(IGridRowMover), typeof(ClamGridView), propertyChanged: OnInputOptionChanged);
+    public static readonly BindableProperty IsReadOnlyProperty = BindableProperty.Create(nameof(IsReadOnly), typeof(bool), typeof(ClamGridView), true, validateValue: ValidateChange, propertyChanged: OnInputOptionChanged);
+    public static readonly BindableProperty AllowRowDraggingProperty = BindableProperty.Create(nameof(AllowRowDragging), typeof(bool), typeof(ClamGridView), false, validateValue: ValidateChange, propertyChanged: OnInputOptionChanged);
+    public static readonly BindableProperty RowMoverProperty = BindableProperty.Create(nameof(RowMover), typeof(IGridRowMover), typeof(ClamGridView), validateValue: ValidateChange, propertyChanged: OnInputOptionChanged);
     public static readonly BindableProperty CellValueChangedCommandProperty = BindableProperty.Create(nameof(CellValueChangedCommand), typeof(ICommand), typeof(ClamGridView));
     public static readonly BindableProperty RowMovedCommandProperty = BindableProperty.Create(nameof(RowMovedCommand), typeof(ICommand), typeof(ClamGridView));
 
@@ -57,7 +58,7 @@ public partial class ClamGridView
         set => SetValue(RowMovedCommandProperty, value);
     }
 
-    internal bool CanEditBoolean(GridColumn column) => column.IsBoolean && !(column.IsReadOnly ?? IsReadOnly) && column.ValueAccessor.CanWrite && (column.ValueAccessor.ValueType == typeof(bool));
+    internal bool CanEditBoolean(GridArrangedColumn column) => column.IsBoolean && !(column.IsReadOnly ?? IsReadOnly) && column.ValueAccessor.CanWrite && (column.ValueAccessor.ValueType == typeof(bool));
 
     private bool ActivateBoolean(GridHit hit, object item, bool longPress)
     {

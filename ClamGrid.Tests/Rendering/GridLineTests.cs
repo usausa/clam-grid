@@ -78,7 +78,7 @@ public sealed class GridLineTests
         canvas.Scale(Scale);
 
         // Act
-        renderer.Render(canvas, layout, columns, items, null, false);
+        renderer.Render(canvas, layout, columns.Arrange(), items, null, false);
 
         // Assert
         var line = style.FrozenLineColor.ToSKColor();
@@ -118,7 +118,7 @@ public sealed class GridLineTests
         canvas.Scale(bitmap.Width / (float)ViewportWidth, bitmap.Height / (float)ViewportHeight);
 
         // Act
-        renderer.Render(canvas, layout, columns, view.Items, view, false);
+        renderer.Render(canvas, layout, columns.Arrange(), view.Items, view, false);
 
         // Assert
         Assert.All(bitmap.Pixels, static pixel => Assert.Equal(SKColors.Black, pixel));
@@ -133,7 +133,7 @@ public sealed class GridLineTests
         var bitmap = new SKBitmap(ViewportWidth * Scale, ViewportHeight * Scale);
         using var canvas = new SKCanvas(bitmap);
         canvas.Scale(Scale);
-        renderer.Render(canvas, layout, columns, items, null, false);
+        renderer.Render(canvas, layout, columns.Arrange(), items, null, false);
         return bitmap;
     }
 

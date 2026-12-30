@@ -34,7 +34,7 @@ public sealed partial class QualityVerifier
             }
         }).ConfigureAwait(true);
         Check("xaml: orders set before definitions are applied", (grid.VisibleColumns().Count == 1) && (grid.VisibleColumns()[0].Key == "DeptCode") && (grid.ColumnDefinitions.Count == scenario.Columns.Count));
-        Check("xaml: unresolved column renders empty", grid.VisibleColumns()[0].ValueAccessor.GetValue(data[0]) is null);
+        Check("xaml: unresolved column renders empty", grid.VisibleColumns()[0].Definition.ValueAccessor.GetValue(data[0]) is null);
         Check("binding: normalized orders are written back to the source", (orders.Orders?.Count == scenario.Columns.Count) && (orders.Orders[0] == new GridColumnState("DeptCode", true)) && orders.Orders.Skip(1).All(static order => !order.IsVisible) && ReferenceEquals(orders.Orders, grid.ColumnStates));
 
         var values = new List<object?>();
@@ -49,7 +49,7 @@ public sealed partial class QualityVerifier
         }).ConfigureAwait(true);
         grid.CellColors = null;
         Check("xaml: value accessors are resolved by key", (values.Count > 0) && values.All(static value => value is string));
-        Check("xaml: format survives accessor resolution", grid.VisibleColumns().All(static column => column.Format == "N0"));
+        Check("xaml: format survives accessor resolution", grid.VisibleColumns().All(static column => column.Definition.Format == "N0"));
 
         await NextFrameAsync(() => orders.Orders = [new("CustomerName", true), new("DeptCode", true)]).ConfigureAwait(true);
         Check("binding: source change reorders columns", grid.VisibleColumns().Select(static column => column.Key).SequenceEqual(["CustomerName", "DeptCode"]));
@@ -67,11 +67,7 @@ public sealed partial class QualityVerifier
         await NextFrameAsync(() => grid.ColumnDefinitions.Add(new GridColumn { Key = "GroupId", Header = "案件グループ" })).ConfigureAwait(true);
         Check("xaml: added definition keeps orders and is hidden until enabled", (grid.VisibleColumns().Count == 1) && (orders.Orders?.Count == scenario.Columns.Count + 1) && (orders.Orders[^1] == new GridColumnState("GroupId", false)));
 
-        await NextFrameAsync(() =>
-        {
-            var target = grid.ColumnDefinitions.First(static column => column.Key == "DeptCode");
-            grid.ColumnDefinitions[grid.ColumnDefinitions.IndexOf(target)] = target with { Width = GridColumnWidth.Absolute(321) };
-        }).ConfigureAwait(true);
+        await NextFrameAsync(() => grid.ColumnDefinitions.First(static column => column.Key == "DeptCode").Width = GridColumnWidth.Absolute(321)).ConfigureAwait(true);
         Check("xaml: a definition edit changes the width", grid.ColumnDefinitions.First(static column => column.Key == "DeptCode").Width.Equals(GridColumnWidth.Absolute(321)) && (orders.Orders?.Count == scenario.Columns.Count + 1));
 
         var missing = false;

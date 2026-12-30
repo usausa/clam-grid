@@ -16,8 +16,8 @@ public sealed partial class QualityVerifier
             data = scenario.CreateData(120);
             var frame = await NextFrameAsync(() => ScenarioGridFactory.Configure(grid, scenario, data)).ConfigureAwait(true);
             Check($"{scenario.Key}: columns and visible painting", grid.VisibleColumns().Count == scenario.Columns.Count && frame.RenderedCells > 0 && !grid.RowHeadersVisible);
-            Check($"{scenario.Key}: source keys and values", grid.VisibleColumns().All(column => column.ValueAccessor.GetValue(data[0]) is string));
-            Check($"{scenario.Key}: header colors independent of sorting", grid.VisibleColumns().Zip(scenario.Columns).All(pair => pair.First.AllowSorting == pair.Second.AllowSorting && Equals(pair.First.HeaderBackground, Color.FromArgb(pair.Second.GreenHeader ? "#2E7D32" : "#616161"))));
+            Check($"{scenario.Key}: source keys and values", grid.VisibleColumns().All(column => column.Definition.ValueAccessor.GetValue(data[0]) is string));
+            Check($"{scenario.Key}: header colors independent of sorting", grid.VisibleColumns().Zip(scenario.Columns).All(pair => pair.First.Definition.AllowSorting == pair.Second.AllowSorting && Equals(pair.First.Definition.HeaderBackground, Color.FromArgb(pair.Second.GreenHeader ? "#2E7D32" : "#616161"))));
             scenario.SelectAll(data, true);
             Check($"{scenario.Key}: bulk selection", data.SelectedCount == (scenario.SingleSelection ? 0 : Enumerable.Range(0, 120).Count(id => scenario.IsPending(new TicketRow(id)))));
             scenario.SelectAll(data, false);

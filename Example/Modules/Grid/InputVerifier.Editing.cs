@@ -44,10 +44,10 @@ public sealed partial class InputVerifier
         await TapAsync(90, 60).ConfigureAwait(true);
         Check("bool edit event can cancel", !source[0].IsChecked && edits == 2);
         cancel = false;
-        grid.ColumnDefinitions[0] = boolean with { IsReadOnly = true };
+        boolean.IsReadOnly = true;
         await TapAsync(90, 60).ConfigureAwait(true);
         Check("column read-only prevents bool edit", !source[0].IsChecked && edits == 2);
-        grid.ColumnDefinitions[0] = boolean with { IsReadOnly = null };
+        boolean.IsReadOnly = null;
         await TapAsync(90, 60).ConfigureAwait(true);
         Check("bool inherits grid read-only", !source[0].IsChecked && edits == 2);
         grid.IsReadOnly = false;
@@ -56,6 +56,7 @@ public sealed partial class InputVerifier
         grid.ColumnDefinitions[0] = new GridColumn("visible", "発注", new GridValueAccessor<SampleRow, bool>(static row => row.IsChecked)) { Width = GridColumnWidth.Absolute(100), IsBoolean = true, IsReadOnly = false };
         await TapAsync(90, 60).ConfigureAwait(true);
         Check("missing setter prevents editing", source[0].IsChecked && edits == 3);
+        boolean.IsReadOnly = false;
         grid.ColumnDefinitions[0] = boolean;
         source[0].IsChecked = false;
         await DragAsync(90, 200, 90, 80).ConfigureAwait(true);

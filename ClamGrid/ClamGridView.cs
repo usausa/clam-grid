@@ -15,7 +15,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
 {
     public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(ClamGridView), validateValue: static (bindable, value) => ((ClamGridView)bindable).PrepareDataView((IEnumerable?)value), propertyChanged: OnItemsSourceChanged);
     public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(GridSelectionMode), typeof(ClamGridView), GridSelectionMode.MultipleToggle, validateValue: static (bindable, value) => ((ClamGridView)bindable).PrepareSelectionMode(value, nameof(SelectionMode)), propertyChanged: OnSelectionModeChanged);
-    public static readonly BindableProperty EmptyTextProperty = BindableProperty.Create(nameof(EmptyText), typeof(string), typeof(ClamGridView), propertyChanged: OnEmptyTextChanged);
+    public static readonly BindableProperty EmptyTextProperty = BindableProperty.Create(nameof(EmptyText), typeof(string), typeof(ClamGridView), validateValue: ValidateChange, propertyChanged: OnEmptyTextChanged);
 
     private static readonly SKColor AccentColor = new(0x25, 0x63, 0xEB);
 
@@ -95,14 +95,19 @@ public partial class ClamGridView : SKCanvasView, IDisposable
     private GridLayout? CurrentLayout { get; set; }
 
     // Every definition counts, hidden ones included, so showing or hiding columns keeps the header and row heights
-    private int HeaderLineCount => columnCatalog.Select(static column => GridRenderer.GetTextLines(column.Header).Length).Append(EffectiveStyle.RowHeadersVisible ? GridRenderer.GetTextLines(EffectiveStyle.CornerText).Length : 1).Max();
+    private int HeaderLineCount
+    {
+        get => EffectiveStyle.RowHeadersVisible ? Math.Max(field, GridRenderer.GetTextLines(EffectiveStyle.CornerText).Length) : field;
+        set;
+    } = 1;
 
-    private int CellLineCount => columnCatalog.Select(static column => column.LineCount).Append(1).Max();
+    private int CellLineCount { get; set; } = 1;
 
     public ClamGridView()
     {
         AutoMeasureRowLimit = 32;
         EnableTouchEvents = true;
+        ColumnDefinitions.Owner = this;
         ColumnDefinitions.Changed += OnColumnDefinitionsChanged;
         Touch += OnGridTouch;
         SizeChanged += OnSizeChanged;
@@ -164,6 +169,8 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         DetachPlatform();
         renderer?.Dispose();
         renderer = null;
+        ColumnDefinitions.StopWatching();
+        ColumnDefinitions.Owner = null;
         ColumnDefinitions.Changed -= OnColumnDefinitionsChanged;
         Touch -= OnGridTouch;
         SizeChanged -= OnSizeChanged;
@@ -178,6 +185,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         }
 
         UnsubscribeData();
+        ColumnDefinitions.StopWatching();
         ownedDataView?.Suspend();
         CancelInput(true);
         DetachPlatform();
@@ -200,6 +208,8 @@ public partial class ClamGridView : SKCanvasView, IDisposable
             }
 
             SubscribeData();
+            ColumnDefinitions.StartWatching();
+            columnsDirty = true;
             layoutDirty = true;
             NotifyDataProperties();
         }
@@ -209,6 +219,11 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         if (!disposed)
         {
             PublishDetachedChanges();
+            if (Handler is not null)
+            {
+                ColumnDefinitions.ValidateKeys();
+                ValidateValueAccessors(ValueAccessors);
+            }
         }
     }
 
@@ -283,7 +298,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         }
 
         var column = ArrangedColumns[columnIndex];
-        return DataView.SortBy(column.SortKey ?? column.Key, SortCycle);
+        return DataView.SortBy(column.SortKey, SortCycle);
     }
 
     private int? IndexOfColumn(string columnKey)
@@ -432,7 +447,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         try
         {
             canvas.Scale((float)(e.Info.Width / Width), (float)(e.Info.Height / Height));
-            cells = currentRenderer.Render(canvas, current, ArrangedColumns, Items, DataView, AllowRowDragging && (RowMover is not null));
+            cells = currentRenderer.Render(canvas, current, visibleColumns, Items, DataView, AllowRowDragging && (RowMover is not null));
             if ((Items.Count == 0) && (EmptyText is { Length: > 0 } emptyText))
             {
                 currentRenderer.DrawEmptyText(canvas, emptyText, current);
@@ -582,9 +597,17 @@ public partial class ClamGridView : SKCanvasView, IDisposable
             {
                 preparedDataView = new GridDataView<object>(source ?? Array.Empty<object>(), null, false);
             }
-            else if (IsSet(SelectionModeProperty) && !selectionModeFromView)
+            else
             {
-                ApplySelectionMode(view, (GridSelectionMode)GetValue(SelectionModeProperty));
+                if ((view is IGridDataViewLifetime { CanAccess: false } lifetime) && (NeedsSortOrders(view) || NeedsSelectedKeys(view)))
+                {
+                    lifetime.RequireAccess();
+                }
+
+                if (IsSet(SelectionModeProperty) && !selectionModeFromView)
+                {
+                    ApplySelectionMode(view, (GridSelectionMode)GetValue(SelectionModeProperty));
+                }
             }
         }
 
@@ -667,7 +690,18 @@ public partial class ClamGridView : SKCanvasView, IDisposable
             throw new ArgumentOutOfRangeException(name, value, "The selection mode is not defined.");
         }
 
+        if (BeginChange() && (DataView is IGridDataViewLifetime lifetime) && (value is GridSelectionMode next) && (DataView.SelectionMode != next))
+        {
+            lifetime.RequireMutation();
+        }
+
         selectionModeFromView &= applyingSelectionMode;
+        return true;
+    }
+
+    private static bool ValidateChange(BindableObject bindable, object? value)
+    {
+        ((ClamGridView)bindable).BeginChange();
         return true;
     }
 
@@ -824,7 +858,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         var replacement = new GridLayout(widths, Items.Count, EffectiveStyle.RowHeight ?? renderer.GetAutoHeight(CellLineCount), EffectiveStyle.ColumnHeadersVisible ? EffectiveStyle.HeaderHeight ?? renderer.GetAutoHeight(HeaderLineCount) : 0, rowHeader, Width, Height, Math.Clamp(FrozenColumnCount, 0, widths.Length));
         replacement.ScrollTo(ScrollX, ScrollY);
         CurrentLayout = replacement;
-        layoutDirty = false;
+        layoutDirty = columnsDirty;
         if (pendingScroll is { } pending)
         {
             pendingScroll = null;
@@ -832,7 +866,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         }
     }
 
-    private bool BeginChange()
+    internal bool BeginChange()
     {
         if (disposed)
         {

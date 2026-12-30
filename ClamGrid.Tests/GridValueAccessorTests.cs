@@ -97,7 +97,7 @@ public sealed class GridValueAccessorTests
         foreach (var column in columns)
         {
             var text = ((IGridValueFormatter)column.ValueAccessor).Format(item, column.TextFormat, CultureInfo.CurrentCulture);
-            Assert.Equal(GridRenderer.GetCellText(column, column.ValueAccessor.GetValue(item)), text);
+            Assert.Equal(GridRenderer.GetCellText(column.Arrange(), column.ValueAccessor.GetValue(item)), text);
         }
     }
 

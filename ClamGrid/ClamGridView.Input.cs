@@ -18,8 +18,8 @@ public partial class ClamGridView
     public static readonly BindableProperty SelectAllCommandProperty = BindableProperty.Create(nameof(SelectAllCommand), typeof(ICommand), typeof(ClamGridView));
     public static readonly BindableProperty ColumnConfigurationCommandProperty = BindableProperty.Create(nameof(ColumnConfigurationCommand), typeof(ICommand), typeof(ClamGridView));
     public static readonly BindableProperty ColumnWidthChangedCommandProperty = BindableProperty.Create(nameof(ColumnWidthChangedCommand), typeof(ICommand), typeof(ClamGridView));
-    public static readonly BindableProperty AllowColumnResizingProperty = BindableProperty.Create(nameof(AllowColumnResizing), typeof(bool), typeof(ClamGridView), true, propertyChanged: OnInputOptionChanged);
-    public static readonly BindableProperty AllowColumnConfigurationProperty = BindableProperty.Create(nameof(AllowColumnConfiguration), typeof(bool), typeof(ClamGridView), true, propertyChanged: OnInputOptionChanged);
+    public static readonly BindableProperty AllowColumnResizingProperty = BindableProperty.Create(nameof(AllowColumnResizing), typeof(bool), typeof(ClamGridView), true, validateValue: ValidateChange, propertyChanged: OnInputOptionChanged);
+    public static readonly BindableProperty AllowColumnConfigurationProperty = BindableProperty.Create(nameof(AllowColumnConfiguration), typeof(bool), typeof(ClamGridView), true, validateValue: ValidateChange, propertyChanged: OnInputOptionChanged);
 
     private readonly GridGestureController gesture = new();
     private readonly GridInertia inertia = new();

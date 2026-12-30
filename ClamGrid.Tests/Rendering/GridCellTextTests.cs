@@ -37,9 +37,9 @@ public sealed class GridCellTextTests
     public void VerticalAlignmentMovesTheLines()
     {
         // Act
-        var start = InkBounds(Column(1) with { VerticalAlignment = TextAlignment.Start }, "A");
+        var start = InkBounds(Column(1).With(static x => x.VerticalAlignment = TextAlignment.Start), "A");
         var center = InkBounds(Column(1), "A");
-        var end = InkBounds(Column(1) with { VerticalAlignment = TextAlignment.End }, "A");
+        var end = InkBounds(Column(1).With(static x => x.VerticalAlignment = TextAlignment.End), "A");
 
         // Assert
         Assert.True(start.Top < center.Top);
@@ -68,9 +68,9 @@ public sealed class GridCellTextTests
         Item[] items = [new("AAAAAAAAAA\nBBBBBBBBBB")];
 
         // Act
-        var collapsed = renderer.MeasureColumns([Column(1)], items, 500, 1, null);
-        var stacked = renderer.MeasureColumns([Column(2)], items, 500, 1, null);
-        var unlimited = renderer.MeasureColumns([Column(0)], items, 500, 1, null);
+        var collapsed = renderer.MeasureColumns([Column(1).Arrange()], items, 500, 1, null);
+        var stacked = renderer.MeasureColumns([Column(2).Arrange()], items, 500, 1, null);
+        var unlimited = renderer.MeasureColumns([Column(0).Arrange()], items, 500, 1, null);
 
         // Assert
         Assert.True(stacked[0] < collapsed[0]);
@@ -87,7 +87,7 @@ public sealed class GridCellTextTests
         var layout = new GridLayout([ViewportWidth], 1, rowHeight, 0, 0, ViewportWidth, ViewportHeight);
         using var bitmap = new SKBitmap(ViewportWidth, ViewportHeight);
         using var canvas = new SKCanvas(bitmap);
-        renderer.Render(canvas, layout, [column], [new Item(text)], null, false);
+        renderer.Render(canvas, layout, [column.Arrange()], [new Item(text)], null, false);
         var left = ViewportWidth;
         var top = ViewportHeight;
         var right = 0;

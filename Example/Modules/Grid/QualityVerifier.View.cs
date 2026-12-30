@@ -46,7 +46,7 @@ public sealed partial class QualityVerifier
 
         var lastKey = grid.ColumnDefinitions[^1].Key;
         var single = HeaderBottom();
-        await NextFrameAsync(() => grid.ColumnDefinitions[^1] = grid.ColumnDefinitions[^1] with { Header = "二行の\n見出し" }).ConfigureAwait(true);
+        await NextFrameAsync(() => grid.ColumnDefinitions[^1].Header = "二行の\n見出し").ConfigureAwait(true);
         var doubled = HeaderBottom();
         Check("header: two lines make the header taller", doubled > single);
         await NextFrameAsync(() => grid.ColumnStates = grid.ColumnStates.Select(order => order.Key == lastKey ? order with { IsVisible = false } : order).ToArray()).ConfigureAwait(true);

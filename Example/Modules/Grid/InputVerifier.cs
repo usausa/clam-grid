@@ -170,7 +170,7 @@ public sealed partial class InputVerifier : IDisposable
         cancelResize = false;
         await DragAsync(200, 20, 60, 20).ConfigureAwait(true);
         Check("resize clamps to minimum width", Math.Abs(grid.VisibleColumns()[0].Width.Value - 40) < 1 && resizes == 2 && taps == priorTaps);
-        grid.ColumnDefinitions[0] = grid.ColumnDefinitions[0] with { Width = GridColumnWidth.Absolute(160) };
+        grid.ColumnDefinitions[0].Width = GridColumnWidth.Absolute(160);
         grid.ColumnStates = grid.ColumnStates.Select(static state => state with { Width = null }).ToArray();
         resizes = 1;
         Check("clearing the saved width applies the declared width", (grid.ColumnStates[0].Width is null) && (Math.Abs(grid.VisibleColumns()[0].Width.Value - 160) < 1));
@@ -185,10 +185,10 @@ public sealed partial class InputVerifier : IDisposable
         Check("resize disabled pans without changing width", Math.Abs(grid.VisibleColumns()[0].Width.Value - 160) < 1 && resizes == 1 && grid.ScrollX > 0);
         grid.AllowColumnResizing = true;
         grid.ScrollTo(0, 0);
-        grid.ColumnDefinitions[0] = grid.ColumnDefinitions[0] with { AllowResizing = false };
+        grid.ColumnDefinitions[0].AllowResizing = false;
         await DragAsync(200, 20, 140, 20).ConfigureAwait(true);
         Check("per-column resize permission is respected", Math.Abs(grid.VisibleColumns()[0].Width.Value - 160) < 1 && resizes == 1 && grid.ScrollX > 0);
-        grid.ColumnDefinitions[0] = grid.ColumnDefinitions[0] with { AllowResizing = true };
+        grid.ColumnDefinitions[0].AllowResizing = true;
         grid.ScrollTo(0, 0);
         await DragAsync(200, 20, 240, 20).ConfigureAwait(true);
         var saved = grid.ColumnStates.ToArray();

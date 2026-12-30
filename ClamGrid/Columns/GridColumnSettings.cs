@@ -55,25 +55,17 @@ internal static class GridColumnSettings
     }
 
     // Visible columns in display order; a saved width and the resolved accessor are set on a copy, so the definition can be used in other grids
-    public static GridColumn[] Arrange(IReadOnlyList<GridColumn> catalog, IEnumerable<GridColumnState> states, IGridValueAccessorProvider? provider)
+    public static GridArrangedColumn[] Arrange(IReadOnlyList<GridColumn> catalog, IEnumerable<GridColumnState> states, IGridValueAccessorProvider? provider)
     {
         var map = catalog.ToDictionary(static column => column.Key, StringComparer.Ordinal);
         return states.Where(static state => state.IsVisible).Select(state => ArrangeColumn(map[state.Key], state.Width, provider)).ToArray();
     }
 
-    private static GridColumn ArrangeColumn(GridColumn column, double? savedWidth, IGridValueAccessorProvider? provider)
-    {
-        var accessor = provider is null ? column.ValueAccessor : ResolveValueAccessor(column, provider);
-        if (savedWidth is { } width)
-        {
-            return column with { ValueAccessor = accessor, Width = GridColumnWidth.Absolute(width) };
-        }
+    private static GridArrangedColumn ArrangeColumn(GridColumn column, double? savedWidth, IGridValueAccessorProvider? provider) =>
+        new(column, savedWidth is { } width ? GridColumnWidth.Absolute(width) : column.Width, provider is null ? column.ValueAccessor : ResolveValueAccessor(column, column.Key, provider));
 
-        return ReferenceEquals(accessor, column.ValueAccessor) ? column : column with { ValueAccessor = accessor };
-    }
-
-    public static IGridValueAccessor ResolveValueAccessor(GridColumn column, IGridValueAccessorProvider provider) =>
-        column.IsResolved ? column.ValueAccessor : provider.GetValueAccessor(column.Key) ?? throw new InvalidOperationException($"The value accessor is not registered. key=[{column.Key}]");
+    public static IGridValueAccessor ResolveValueAccessor(GridColumn column, string key, IGridValueAccessorProvider provider) =>
+        column.IsResolved ? column.ValueAccessor : provider.GetValueAccessor(key) ?? throw new InvalidOperationException($"The value accessor is not registered. key=[{key}]");
 
     private static GridColumnState ClampWidth(GridColumnState state, double minWidth)
     {

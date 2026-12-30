@@ -8,14 +8,16 @@ public sealed class GridRendererTests
     public void FormatStringAppliesToFormattableValuesOnly()
     {
         // Arrange
-        var column = Column("a");
+        var column = Column("a").Arrange();
+        var number6 = Column("a").With(static x => x.Format = "D6").Arrange();
+        var compactDate = Column("a").With(static x => x.Format = "yyyyMMdd").Arrange();
         var date = new DateTime(2026, 9, 13, 8, 5, 0);
 
         // Act
-        var number = GridRenderer.GetCellText(column with { Format = "D6" }, 1234);
-        var formattedDate = GridRenderer.GetCellText(column with { Format = "yyyyMMdd" }, date);
-        var text = GridRenderer.GetCellText(column with { Format = "D6" }, "text");
-        var nothing = GridRenderer.GetCellText(column with { Format = "D6" }, null);
+        var number = GridRenderer.GetCellText(number6, 1234);
+        var formattedDate = GridRenderer.GetCellText(compactDate, date);
+        var text = GridRenderer.GetCellText(number6, "text");
+        var nothing = GridRenderer.GetCellText(number6, null);
         var unformatted = GridRenderer.GetCellText(column, 1234);
 
         // Assert
@@ -30,31 +32,35 @@ public sealed class GridRendererTests
     public void ColumnFormatIsParsedWhenItIsSet()
     {
         // Arrange
-        var column = Column("a") with { Format = "{0:N0} pcs" };
+        var column = Column("a");
 
-        // Act
-        var renamed = column with { Header = "B" };
-        var reformatted = column with { Format = "N0" };
-        var cleared = column with { Format = null };
+        // Act & Assert
+        Assert.Same(GridTextFormat.Default, column.TextFormat);
 
-        // Assert
-        Assert.Same(column.TextFormat, renamed.TextFormat);
-        Assert.Equal("1,234 pcs", column.TextFormat.Format(1234, CultureInfo.InvariantCulture));
-        Assert.Equal("1,234", reformatted.TextFormat.Format(1234, CultureInfo.InvariantCulture));
-        Assert.Same(GridTextFormat.Default, cleared.TextFormat);
-        Assert.Same(GridTextFormat.Default, Column("a").TextFormat);
-        Assert.Equal(reformatted, column with { Format = "N0" });
-        Assert.NotEqual(column, reformatted);
-        Assert.Throws<FormatException>(static () => Column("a") with { Format = "{0:N0" });
+        column.Format = "{0:N0} pcs";
+        var parsed = column.TextFormat;
+        column.Header = "B";
+        Assert.Same(parsed, column.TextFormat);
+        Assert.Same(parsed, column.Arrange().TextFormat);
+        Assert.Equal("1,234 pcs", parsed.Format(1234, CultureInfo.InvariantCulture));
+
+        column.Format = "N0";
+        Assert.Equal("1,234", column.TextFormat.Format(1234, CultureInfo.InvariantCulture));
+
+        Assert.Throws<FormatException>(() => column.Format = "{0:N0");
+        Assert.Equal("N0", column.Format);
+
+        column.Format = null;
+        Assert.Same(GridTextFormat.Default, column.TextFormat);
     }
 
     [Fact]
     public void ConverterRunsBeforeTheFormatString()
     {
         // Arrange
-        var plain = Column("a") with { Format = "D6" };
-        var scaled = plain with { Converter = new ScaleConverter() };
-        var marked = plain with { Converter = new MarkConverter() };
+        var plain = Column("a").With(static x => x.Format = "D6").Arrange();
+        var scaled = Column("a").With(static x => (x.Format, x.Converter) = ("D6", new ScaleConverter())).Arrange();
+        var marked = Column("a").With(static x => (x.Format, x.Converter) = ("D6", new MarkConverter())).Arrange();
 
         // Act
         var formatted = GridRenderer.GetCellText(plain, 12);
@@ -77,11 +83,11 @@ public sealed class GridRendererTests
         using var renderer = new GridRenderer(new GridStyle());
 
         // Act
-        var primary = renderer.GetHeaderMark(Column("a"), view);
-        var secondary = renderer.GetHeaderMark(Column("b"), view);
-        var unsorted = renderer.GetHeaderMark(Column("c"), view);
-        var disabled = renderer.GetHeaderMark(Column("a") with { AllowSorting = false }, view);
-        var unbound = renderer.GetHeaderMark(Column("a"), null);
+        var primary = renderer.GetHeaderMark(Column("a").Arrange(), view);
+        var secondary = renderer.GetHeaderMark(Column("b").Arrange(), view);
+        var unsorted = renderer.GetHeaderMark(Column("c").Arrange(), view);
+        var disabled = renderer.GetHeaderMark(Column("a").With(static x => x.AllowSorting = false).Arrange(), view);
+        var unbound = renderer.GetHeaderMark(Column("a").Arrange(), null);
 
         // Assert
         Assert.Equal("↓ ", primary);
@@ -99,9 +105,9 @@ public sealed class GridRendererTests
         using var renderer = new GridRenderer(new GridStyle { AscendingSortMark = "▲", DescendingSortMark = "▼", SortMarkPosition = GridSortMarkPosition.End, SortPriorityVisible = true });
 
         // Act
-        var primary = renderer.GetHeaderMark(Column("a"), view);
-        var secondary = renderer.GetHeaderMark(Column("b"), view);
-        var aliased = renderer.GetHeaderMark(Column("d") with { SortKey = "a" }, view);
+        var primary = renderer.GetHeaderMark(Column("a").Arrange(), view);
+        var secondary = renderer.GetHeaderMark(Column("b").Arrange(), view);
+        var aliased = renderer.GetHeaderMark(Column("d").With(static x => x.SortKey = "a").Arrange(), view);
 
         // Assert
         Assert.Equal(" ▼1", primary);
@@ -117,7 +123,7 @@ public sealed class GridRendererTests
         using var renderer = new GridRenderer(new GridStyle { AscendingSortMark = "▲", SortPriorityVisible = true });
 
         // Act
-        var mark = renderer.GetHeaderMark(Column("b"), view);
+        var mark = renderer.GetHeaderMark(Column("b").Arrange(), view);
 
         // Assert
         Assert.Equal("▲ ", mark);
@@ -131,7 +137,7 @@ public sealed class GridRendererTests
         using var renderer = new GridRenderer(new GridStyle { AscendingSortMark = String.Empty });
 
         // Act
-        var mark = renderer.GetHeaderMark(Column("a"), view);
+        var mark = renderer.GetHeaderMark(Column("a").Arrange(), view);
 
         // Assert
         Assert.Equal(String.Empty, mark);
@@ -152,10 +158,12 @@ public sealed class GridRendererTests
     {
         // Arrange
         using var renderer = new GridRenderer(new GridStyle());
-        var single = Column("a") with { Header = "WWWWWWWW" };
+        var single = Column("a").With(static x => x.Header = "WWWWWWWW").Arrange();
+        var last = Column("a").With(static x => x.Header = "W\nWWWWWWWW").Arrange();
+        var first = Column("a").With(static x => x.Header = "WWWWWWWW\nW").Arrange();
 
         // Act
-        var widths = renderer.MeasureColumns([single, single with { Header = "W\nWWWWWWWW" }, single with { Header = "WWWWWWWW\nW" }], [], 1000, 0, null);
+        var widths = renderer.MeasureColumns([single, last, first], [], 1000, 0, null);
 
         // Assert
         Assert.True(widths[0] > single.MinWidth);
@@ -188,7 +196,7 @@ public sealed class GridRendererTests
         var column = new GridColumn("id", "見出し 🍎 ▲", new GridValueAccessor<Item, int>(static x => x.Id));
 
         // Act
-        var widths = renderer.MeasureColumns([column], [new Item(1)], 500, 1, null);
+        var widths = renderer.MeasureColumns([column.Arrange()], [new Item(1)], 500, 1, null);
 
         // Assert
         Assert.True(widths[0] > 0);
@@ -223,8 +231,8 @@ public sealed class GridRendererTests
     {
         // Arrange
         var style = new GridStyle { Background = Colors.White, AlternatingRowBackground = Colors.LightGray };
-        var plain = Column("a");
-        var colored = plain with { Background = Colors.Yellow };
+        var plain = Column("a").Arrange();
+        var colored = Column("a").With(static x => x.Background = Colors.Yellow).Arrange();
 
         // Act
         var even = GridRenderer.GetCellBackground(style, plain, 2, null);
@@ -250,7 +258,7 @@ public sealed class GridRendererTests
         var column = new GridColumn("id", "日本語の見出し", new GridValueAccessor<Item, int>(static x => x.Id));
 
         // Act
-        renderer.MeasureColumns([column], [new Item(1)], 500, 1, null);
+        renderer.MeasureColumns([column.Arrange()], [new Item(1)], 500, 1, null);
         var after = renderer.AutoRowHeight;
 
         // Assert
@@ -299,7 +307,7 @@ public sealed class GridRendererTests
     {
         // Arrange
         var items = Enumerable.Range(0, 40).Select(static x => new Item(x % 4)).ToArray();
-        GridColumn[] columns = [Column("a")];
+        GridArrangedColumn[] columns = [Column("a").Arrange()];
         using var renderer = new GridRenderer(new GridStyle());
 
         // Act
@@ -315,10 +323,11 @@ public sealed class GridRendererTests
     {
         // Arrange
         using var renderer = new GridRenderer(new GridStyle());
-        var plain = Column("a") with { MinWidth = 0 };
+        var plain = Column("a").With(static x => x.MinWidth = 0).Arrange();
+        var marked = Column("a").With(static x => (x.MinWidth, x.Converter) = (0, new MarkConverter())).Arrange();
 
         // Act
-        var widths = renderer.MeasureColumns([plain, plain with { Converter = new MarkConverter() }], [new Item(12)], 1000, 1, null);
+        var widths = renderer.MeasureColumns([plain, marked], [new Item(12)], 1000, 1, null);
 
         // Assert
         Assert.True(widths[1] > widths[0]);
@@ -335,7 +344,7 @@ public sealed class GridRendererTests
         using var canvas = new SKCanvas(bitmap);
 
         // Act
-        renderer.Render(canvas, CreateLayout(items), [Column("a")], items, null, false);
+        renderer.Render(canvas, CreateLayout(items), [Column("a").Arrange()], items, null, false);
 
         // Assert
         Assert.Equal([0, 1, 2], values);
@@ -353,7 +362,7 @@ public sealed class GridRendererTests
 
     private static long MeasureFrameAllocation(GridColumn column, GridLayout layout, Item[] items)
     {
-        GridColumn[] columns = [column];
+        GridArrangedColumn[] columns = [column.Arrange()];
         using var renderer = new GridRenderer(new GridStyle { ScrollBarVisible = false });
         using var bitmap = new SKBitmap(300, 200);
         using var canvas = new SKCanvas(bitmap);

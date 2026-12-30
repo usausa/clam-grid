@@ -67,7 +67,7 @@ public sealed class GridColumnSettingsTests
     public void ArrangeAppliesSavedWidthsAndKeepsTheDeclaredOnes()
     {
         // Arrange
-        GridColumn[] catalog = [Column("a") with { Width = GridColumnWidth.Star() }, Column("b") with { MinWidth = 60 }, Column("c")];
+        GridColumn[] catalog = [Column("a").With(static x => x.Width = GridColumnWidth.Star()), Column("b").With(static x => x.MinWidth = 60), Column("c")];
         GridColumnState[] states = [new("b", true) { Width = 60 }, new("a", true) { Width = 150 }, new("c", false) { Width = 90 }];
 
         // Act
@@ -79,14 +79,15 @@ public sealed class GridColumnSettingsTests
         Assert.Equal(GridColumnWidth.Absolute(60), visible[0].Width);
         Assert.Equal(GridColumnWidth.Absolute(150), visible[1].Width);
         Assert.Equal(GridColumnWidth.Star(), catalog[0].Width);
-        Assert.Same(catalog[2], Assert.Single(declared));
+        Assert.Same(catalog[1], visible[0].Definition);
+        Assert.Same(catalog[2], Assert.Single(declared).Definition);
     }
 
     [Fact]
     public void SavedWidthsAreClampedToTheMinimumWidth()
     {
         // Arrange
-        GridColumn[] columns = [Column("a") with { MinWidth = 60 }, Column("b")];
+        GridColumn[] columns = [Column("a").With(static x => x.MinWidth = 60), Column("b")];
         GridColumnState[] states = [new("a", true) { Width = 20 }, new("b", true) { Width = 100 }];
 
         // Act

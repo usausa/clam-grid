@@ -68,7 +68,7 @@ A row change from the data view other than a reset, or `RefreshRows`, keeps a pa
 A press that stops the inertia is neither a tap nor a long press, and dragging from there scrolls again.  
 While the grid is detached from the page, changes of the data view are not followed; the selection, sort and selection mode are written back when it is attached again.  
 
-The grid is used on the UI thread; the members that change it throw `InvalidOperationException` when they are called from another thread.  
+The grid is used on the UI thread; the members that change it throw `InvalidOperationException` when they are called from another thread, and a property keeps its previous value.  
 After `Dispose()`, property changes are ignored and the methods that change the grid throw `ObjectDisposedException`.  
 
 ### 📣 Events
@@ -91,6 +91,11 @@ After `Dispose()`, property changes are ignored and the methods that change the 
 | `FrameRendered` | `GridFrameEventArgs` | Render statistics of a frame |
 
 ## 📐 GridColumn
+
+An `Element` whose properties are all bindable. A change is shown in every grid that uses the column, and the callbacks receive the column that the application defined.  
+The column is not in the element tree, so it does not inherit a `BindingContext`: set the `Source` of the binding or the `BindingContext` of the column. For the same reason a color set with `DynamicResource` or `AppThemeBinding` keeps its first value when the theme changes.  
+In `ColumnDefinitions`, a `Key` changed to an empty one or to the key of another column throws `ArgumentException`, and one that `ValueAccessors` does not know throws `InvalidOperationException`; the previous key is kept.  
+While the grid is detached from the page, changes of its columns are not followed or checked; they are shown when it is attached again, and a key that cannot be used throws there.  
 
 | Name | Type | Default | Description |
 |---|---|---|---|
@@ -171,7 +176,7 @@ An entry of `ColumnStates`, also produced by `GridColumnEditSession.Export()`.
 
 A `null` in `ColumnStates`, `SortOrders` or `SelectedKeys` throws `ArgumentNullException`. A value refused with an exception is not stored, and the property can be set again.  
 Changing `ColumnDefinitions` or `ColumnStates` is folded into one arrangement, which runs when the grid is drawn or when `ColumnStates` is read. The visible columns in display order are `ColumnStates` where `IsVisible`, and their effective width is `Width` of the state or the declared width of the definition when it is `null`.  
-A definition does not notify its changes, so replace it with a copy, `ColumnDefinitions[i] = column with { … }`.  
+Changing a property of a definition, `column.Width = …`, is folded into the same arrangement; a change of the colors, `Alignment`, `VerticalAlignment`, `IsReadOnly` or `AllowResizing` only redraws the grid. Both cancel the gesture in progress like a change of `ColumnDefinitions`.  
 
 ## 🎨 Appearance
 

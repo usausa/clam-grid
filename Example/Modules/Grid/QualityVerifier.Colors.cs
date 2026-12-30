@@ -175,7 +175,9 @@ public sealed partial class QualityVerifier
 
         await NextFrameAsync(() =>
         {
-            probe.ColumnDefinitions.ReplaceAll([columns[0], columns[1] with { Width = GridColumnWidth.Absolute(300), Alignment = TextAlignment.End }, columns[2] with { Width = GridColumnWidth.Absolute(300) }]);
+            columns[1].Width = GridColumnWidth.Absolute(300);
+            columns[1].Alignment = TextAlignment.End;
+            columns[2].Width = GridColumnWidth.Absolute(300);
             probe.FrozenColumnCount = 1;
             probe.ScrollTo(100, 0);
         }).ConfigureAwait(true);
@@ -194,6 +196,8 @@ public sealed partial class QualityVerifier
         {
             probe.FrozenColumnCount = 0;
             probe.ScrollTo(0, 0);
+            columns[1].Width = GridColumnWidth.Absolute(100);
+            columns[1].Alignment = TextAlignment.Start;
             probe.ColumnDefinitions.ReplaceAll([columns[1], columns[0]]);
             probe.ScrollIntoView(800, probe.VisibleColumns()[1].Key);
         }).ConfigureAwait(true);

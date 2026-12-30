@@ -2,8 +2,12 @@ namespace ClamGrid.Tests;
 
 using Microsoft.Maui;
 
+using SkiaSharp.Views.Maui;
+
 internal sealed class TestViewHandler : IViewHandler
 {
+    public int Invalidations { get; private set; }
+
     public bool HasContainer { get; set; }
 
     public object? ContainerView => null;
@@ -34,6 +38,10 @@ internal sealed class TestViewHandler : IViewHandler
 
     public void Invoke(string command, object? args = null)
     {
+        if (command == nameof(ISKCanvasView.InvalidateSurface))
+        {
+            Invalidations++;
+        }
     }
 
     public void DisconnectHandler()
