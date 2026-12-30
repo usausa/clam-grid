@@ -52,7 +52,7 @@ grid.CellTapped += (_, e) => Debug.WriteLine(e.Hit);
 
 Columns can also be declared in XAML.  
 A column without `ValueAccessor` is resolved by `Key` from `ValueAccessors`, so the value access stays typed.  
-`ItemsSource` also takes a plain list, whose rows must be different objects of a reference type.  
+`ItemsSource` also takes a plain list, whose rows must be objects of a reference type.  
 
 ```xml
 <clam:ClamGridView ItemsSource="{Binding Customers}"

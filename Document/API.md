@@ -6,20 +6,20 @@
 
 | Name | Type | Default | Bindable | Description |
 |---|---|---|:-:|---|
-| `ItemsSource` | `IEnumerable?` | `null` | ✓ | Rows; an `IGridDataView` is used as is, other sources are wrapped in an owned `GridDataView<object>`. Each row must be a different object of a reference type; `null`, a value type and the same object twice throw `ArgumentException` |
+| `ItemsSource` | `IEnumerable?` | `null` | ✓ | Rows; an `IGridDataView` is used as is, other sources are wrapped in an owned `GridDataView<object>`. Each row must be an object of a reference type; `null` and a value type throw `ArgumentException`, and the same object can be used for more than one row |
 | `DataView` | `IGridDataView?` | | | Data view that owns rows, selection and sort state |
 | `ColumnDefinitions` | `GridColumnCollection` | | | All definitions including hidden columns, declared as XAML content |
 | `ValueAccessors` | `IGridValueAccessorProvider?` | `null` | ✓ | Resolves the accessor of columns declared without one by `Key`. The definitions are not changed, so the provider can be replaced and the definitions can be used in other grids. A key it does not know throws `InvalidOperationException` |
 | `ColumnStates` | `IReadOnlyList<GridColumnState>` | `[]` | ✓ TwoWay | Visibility, order and saved width of all columns; a dragged width is saved here instead of the definition, the normalized value is written back and `null` restores the defaults including the declared widths |
 | `FrozenColumnCount` | `int` | `0` | ✓ | Leading columns that stay in place while the others scroll; when they do not fit, only the leading columns whose total width is less than the body stay frozen and the value is kept. A negative value throws `ArgumentOutOfRangeException` |
-| `SortOrders` | `IReadOnlyList<GridSortOrder>` | `[]` | ✓ TwoWay | Sort keys and directions; applied to the data view and written back after every sort, an empty list clears the sort and `null` leaves the view unchanged |
+| `SortOrders` | `IReadOnlyList<GridSortOrder>` | `[]` | ✓ TwoWay | Sort keys and directions; applied to the data view and written back after every sort, an empty list clears the sort and `null` leaves the view unchanged. A newly assigned data view takes over the current sort unless it already has one of its own |
 | `SortCycle` | `GridSortCycle` | `AscendingDescending` | ✓ | Direction sequence of repeated header taps; the `None` variants remove the key on the third tap |
 | `EmptyText` | `string?` | `null` | ✓ | Text drawn in the center of the body when there is no row; the headers stay, and `null` or an empty string draws nothing |
-| `SelectionMode` | `GridSelectionMode` | `MultipleToggle` | ✓ | Selection behavior |
+| `SelectionMode` | `GridSelectionMode` | `MultipleToggle` | ✓ | Selection behavior; a value set here is passed to every assigned data view, and the mode of the data view is shown when it is not set |
 | `RowCount` | `int` | | | Number of rows |
 | `SelectedCount` | `int` | | | Number of selected rows |
 | `SelectedItems` | `IReadOnlyList<object>` | | | Selected rows in display order |
-| `SelectedKeys` | `IReadOnlyList<object>` | `[]` | ✓ TwoWay | Keys of the selected rows in display order; applied to the data view and written back after every selection change, keys without a row are dropped, and `null` leaves the selection unchanged |
+| `SelectedKeys` | `IReadOnlyList<object>` | `[]` | ✓ TwoWay | Keys of the selected rows in display order; applied to the data view and written back after every selection change, keys without a row are dropped, and `null` leaves the selection unchanged. The keys wait while `ItemsSource` is `null`, and a newly assigned data view takes over the current selection unless it already has one of its own |
 | `IsReadOnly` | `bool` | `true` | ✓ | Default for boolean cell editing; `GridColumn.IsReadOnly` wins |
 | `AllowColumnResizing` | `bool` | `true` | ✓ | Drag the header boundary to resize |
 | `AllowColumnConfiguration` | `bool` | `true` | ✓ | Long press on a header requests the column configuration |
@@ -65,6 +65,8 @@
 
 Scroll requests made before the grid has a size are kept, the latest one is applied by the first layout and the `ScrollIntoView` methods return `true` for them.  
 A row change from the data view other than a reset, or `RefreshRows`, keeps a pan and the inertia going; a tap, long press, column resize or row drag in progress is dropped.  
+A press that stops the inertia is neither a tap nor a long press, and dragging from there scrolls again.  
+While the grid is detached from the page, changes of the data view are not followed; the selection, sort and selection mode are written back when it is attached again.  
 
 The grid is used on the UI thread; the members that change it throw `InvalidOperationException` when they are called from another thread.  
 After `Dispose()`, property changes are ignored and the methods that change the grid throw `ObjectDisposedException`.  
@@ -231,13 +233,13 @@ The library ships a `ResourceDictionary` whose keyed style carries both themes w
 
 | Member | Description |
 |---|---|
-| `GridDataView(IEnumerable source, Func<T, object?>? keySelector)` | Wraps the rows; a `null` row, and a key that is `null` or used twice, throw `ArgumentException`, and without `keySelector` the row itself is the key. The selection follows the key, so it survives sorting, refreshes and a reload of the rows, and `INotifyCollectionChanged` / `INotifyPropertyChanged` sources are tracked |
+| `GridDataView(IEnumerable source, Func<T, object?>? keySelector)` | Wraps the rows; a `null` row, and a key that is `null` or used twice, throw `ArgumentException`, and without `keySelector` the row itself is the key. Without it the same object can be used for more than one row; the key of the second and later ones is an internal object that identifies the row by its number among them. The selection follows the key, so it survives sorting, refreshes and a reload of the rows, and `INotifyCollectionChanged` / `INotifyPropertyChanged` sources are tracked |
 | `Count`, `this[int]`, `SourceCount`, `SelectedCount`, `SelectedItems`, `SelectedKeys`, `SortOrders`, `SelectionMode` | State for binding and logic; `Count` and the indexes cover the rows the filter keeps, `SourceCount` all rows |
-| `Filter` | `Func<T, bool>?` that hides the rows it rejects; it runs again on source and row changes, hidden rows lose their selection, and it survives `SetSource` like the sort. Hidden rows keep their place in the sort, so sort callbacks receive them as well |
+| `Filter` | `Func<T, bool>?` that hides the rows it rejects; it runs again on source and row changes, hidden rows lose their selection, and it survives `SetSource` like the sort. Setting it does not sort again, so it is applied even while the sort fails. Hidden rows keep their place in the sort, so sort callbacks receive them as well |
 | `SetSelected`, `TryToggleSelection`, `SetSelectedKeys(keys)`, `SelectAll`, `ClearSelection`, `UpdateSelection(predicate)` | Selection API; `SetSelectedKeys` replaces the selection with the rows of the given keys, drops the keys without a row, and returns `false` without applying anything while a notification is running |
 | `RegisterSort(key, selector, comparer)`, `RegisterComparer(key, comparison)`, `SetSortCallback(keys, callback)` | Sort key registration; the callback variant delegates the sorting itself, for example to a database query |
 | `SortBy(key, cycle)`, `RestoreSortOrders(orders)` | Sort by a key following a `GridSortCycle` (ascending then descending when omitted) and restore a saved sort state |
-| `SetSource(rows)`, `Refresh()`, `Suspend()` / `Resume()` | Replace the rows, rebuild them or batch changes; the selection keeps every row whose key is still there, so reloading the rows as new instances of the same keys keeps it |
+| `SetSource(rows)`, `Refresh()`, `Suspend()` / `Resume()` | Replace the rows, rebuild them or batch changes; the selection keeps every row whose key is still there, so reloading the rows as new instances of the same keys keeps it. When `SetSource` throws because the rows or the filter fail, the previous rows stay in use |
 | `Changed`, `SelectionChanged`, `SortRequested`, `SortChanged`, `SortFailed` | Events with the same meaning as on the view |
 
 The data view belongs to the thread that created it, and that is where the bound collection has to be changed as well; the members that change it throw `InvalidOperationException` when they are called from another thread and `ObjectDisposedException` after `Dispose()`.  

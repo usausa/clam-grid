@@ -19,6 +19,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     private T[] items = [];
     private object[] keys = [];
     private Dictionary<object, int> indices;
+    private HashSet<GridRepeatedRow> repeatedRows = [];
     private GridSortCallback<T>? sortCallback;
     private HashSet<string> callbackKeys = [with(StringComparer.Ordinal)];
     private bool connected;
@@ -28,6 +29,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     private bool publishing;
     private GridDataChangeKind? pendingChange;
     private bool pendingReset;
+    private bool sourcePending;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -143,7 +145,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
 
     public object GetRowKey(int rowIndex) => keys[rowIndex];
 
-    public int IndexOfKey(object key) => indices.GetValueOrDefault(key, -1);
+    public int IndexOfKey(object key) => indices.GetValueOrDefault(ResolveKey(key), -1);
 
     public bool IsSelected(int rowIndex) => (rowIndex >= 0) && (rowIndex < Count) && selected.Contains(keys[rowIndex]);
 
@@ -199,7 +201,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         foreach (var key in rowKeys)
         {
             ArgumentNullException.ThrowIfNull(key);
-            requested.Add(key);
+            requested.Add(ResolveKey(key));
         }
 
         var next = new HashSet<object>(RowKeyComparer);
@@ -402,10 +404,11 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
             }
 
             T[] ordered;
+            var readsSource = sourcePending || (nextOrders.Count == 0);
             try
             {
                 // Clearing the sort reads the source again to restore its order
-                ordered = SortItems(nextOrders.Count == 0 ? SnapshotSource() : allRows, nextOrders);
+                ordered = SortItems(readsSource ? SnapshotSource() : allRows, nextOrders);
             }
             catch (Exception error) when (error is InvalidOperationException or ArgumentException)
             {
@@ -419,6 +422,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
                 return new GridSortResult(GridSortStatus.Superseded, ignoredKeys);
             }
 
+            sourcePending &= !readsSource;
             Commit(ordered, replacement, GridDataChangeKind.Sort, nextOrders);
             return new GridSortResult(GridSortStatus.Applied, ignoredKeys);
         }
@@ -451,31 +455,17 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         RequireMutation();
         ArgumentNullException.ThrowIfNull(value);
         var previous = source;
-        var wasConnected = connected;
-        Disconnect();
-        source = value;
-        T[] replacement;
+        ReplaceSource(value);
+        Version++;
+        var version = Version;
         try
         {
-            replacement = SnapshotSource();
-            ValidateKeys(replacement);
+            Synchronize(GridDataChangeKind.Reset);
         }
-        catch
+        catch when (Version == version)
         {
-            source = previous;
-            if (wasConnected)
-            {
-                Connect();
-            }
-
+            ReplaceSource(previous);
             throw;
-        }
-
-        Version++;
-        Synchronize(GridDataChangeKind.Reset, replacement);
-        if (wasConnected)
-        {
-            Connect();
         }
     }
 
@@ -495,8 +485,20 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
 
         // Notifications may have been missed while disconnected, including Reset
-        Synchronize(GridDataChangeKind.Reset);
-        Connect();
+        ObserveSource();
+        connected = true;
+        try
+        {
+            if (!Synchronize(GridDataChangeKind.Reset) && connected)
+            {
+                ObserveItems();
+            }
+        }
+        catch
+        {
+            Disconnect();
+            throw;
+        }
     }
 
     public IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)items).GetEnumerator();
@@ -538,13 +540,20 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
 
     private T[] ApplyFilter(T[] rows) => Filter is { } filter ? rows.Where(filter).ToArray() : rows;
 
+    private object ResolveKey(object key) => (key is GridRepeatedRow row) && repeatedRows.TryGetValue(row, out var current) ? current : key;
+
     private object[] ValidateKeys(T[] rows)
     {
+        if (keySelector is null)
+        {
+            return [];
+        }
+
         var result = new object[rows.Length];
         var seen = new HashSet<object>(RowKeyComparer);
         for (var i = 0; i < rows.Length; i++)
         {
-            var key = keySelector is null ? rows[i] : keySelector(rows[i]);
+            var key = keySelector(rows[i]);
             if ((key is null) || !seen.Add(key))
             {
                 throw new ArgumentException("Row keys must be non-null and unique.");
@@ -598,13 +607,14 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         try
         {
             var remaining = new HashSet<T>(rows, ReferenceEqualityComparer.Instance);
+            var repeats = remaining.Count == rows.Length ? null : CountRepeats(rows);
             var result = new T[rows.Length];
             var input = Array.AsReadOnly(rows.ToArray());
             var output = callback(input, orders) ?? throw new InvalidOperationException("Sort callbacks must return a sequence.");
             var index = 0;
             foreach (var row in output)
             {
-                if ((index >= result.Length) || !remaining.Remove(row))
+                if ((index >= result.Length) || (!remaining.Remove(row) && !TakeRepeat(repeats, row)))
                 {
                     throw new InvalidOperationException("Sort callbacks must return each input row exactly once, without replacements or extra rows.");
                 }
@@ -627,6 +637,32 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     }
 #pragma warning restore CA1031
 
+    private static Dictionary<T, int> CountRepeats(ReadOnlySpan<T> rows)
+    {
+        var seen = new HashSet<T>(ReferenceEqualityComparer.Instance);
+        var repeats = new Dictionary<T, int>(ReferenceEqualityComparer.Instance);
+        foreach (var row in rows)
+        {
+            if (!seen.Add(row))
+            {
+                repeats[row] = repeats.GetValueOrDefault(row) + 1;
+            }
+        }
+
+        return repeats;
+    }
+
+    private static bool TakeRepeat(Dictionary<T, int>? repeats, T row)
+    {
+        if ((repeats is null) || !repeats.TryGetValue(row, out var count) || (count == 0))
+        {
+            return false;
+        }
+
+        repeats[row] = count - 1;
+        return true;
+    }
+
     private void ApplySelection(HashSet<object> next, bool modeChanged = false)
     {
         var changed = !selected.SetEquals(next);
@@ -638,33 +674,44 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
     }
 
-    private void Synchronize(GridDataChangeKind kind, T[]? snapshot = null)
+    private bool Synchronize(GridDataChangeKind kind)
     {
         synchronizing = true;
+        var committed = false;
         try
         {
             var version = Version;
             // Row and filter changes reuse the rows in display order, so ties of the previous sort keep their order
-            var ordered = snapshot ?? ((kind is GridDataChangeKind.Item or GridDataChangeKind.Filter) ? allRows : SnapshotSource());
-            ValidateKeys(ordered);
-            if (SortOrders.Count > 0)
+            var ordered = allRows;
+            var readsSource = kind is not (GridDataChangeKind.Item or GridDataChangeKind.Filter);
+            var sorted = false;
+            if (sourcePending && !readsSource)
             {
-                try
+                sorted = TrySortPendingSource(ref ordered);
+                readsSource = sorted;
+            }
+
+            if (!sorted)
+            {
+                ordered = readsSource ? SnapshotSource() : allRows;
+                ValidateKeys(ordered);
+                sorted = (kind == GridDataChangeKind.Filter) || TrySort(ref ordered);
+            }
+
+            if (sorted)
+            {
+                var replacement = ApplyFilter(ordered);
+                if (version == Version)
                 {
-                    ordered = SortItems(ordered, SortOrders);
-                }
-                catch (Exception error) when (error is InvalidOperationException or ArgumentException)
-                {
-                    // Preserve the last committed view until a valid Refresh succeeds
-                    SortFailed?.Invoke(this, new GridSortFailedEventArgs(error));
-                    return;
+                    sourcePending &= !readsSource;
+                    Commit(ordered, replacement, kind);
+                    committed = true;
                 }
             }
 
-            var replacement = ApplyFilter(ordered);
-            if (version == Version)
+            if (readsSource && !committed)
             {
-                Commit(ordered, replacement, kind);
+                KeepSourceChange(kind);
             }
         }
         finally
@@ -673,26 +720,62 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
 
         DrainChanges();
+        return committed;
+    }
+
+    // Preserve the last committed view until a valid Refresh succeeds
+    private bool TrySort(ref T[] rows)
+    {
+        if (SortOrders.Count == 0)
+        {
+            return true;
+        }
+
+        try
+        {
+            rows = SortItems(rows, SortOrders);
+            return true;
+        }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException)
+        {
+            SortFailed?.Invoke(this, new GridSortFailedEventArgs(error));
+            return false;
+        }
+    }
+
+    private bool TrySortPendingSource(ref T[] rows)
+    {
+        try
+        {
+            var snapshot = SnapshotSource();
+            ValidateKeys(snapshot);
+            rows = SortItems(snapshot, SortOrders);
+            return true;
+        }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private void KeepSourceChange(GridDataChangeKind kind)
+    {
+        sourcePending = true;
+        if (pendingChange is { } pending)
+        {
+            pendingChange = pending == GridDataChangeKind.Item ? kind : pending;
+            pendingReset |= kind == GridDataChangeKind.Reset;
+        }
     }
 
     // Ordered holds every row in display order and replacement the rows the filter keeps
     private void Commit(T[] ordered, T[] replacement, GridDataChangeKind kind, IReadOnlyList<GridSortOrder>? orders = null)
     {
-        var orderedKeys = ValidateKeys(ordered);
-        var nextKeysByItem = new Dictionary<T, object>(ReferenceEqualityComparer.Instance);
-        for (var i = 0; i < ordered.Length; i++)
-        {
-            nextKeysByItem.Add(ordered[i], orderedKeys[i]);
-        }
-
-        var nextKeys = new object[replacement.Length];
-        var nextIndices = new Dictionary<object, int>(RowKeyComparer);
+        var nextIndices = new Dictionary<object, int>(replacement.Length, RowKeyComparer);
+        var nextKeys = keySelector is null ? CreateReferenceKeys(replacement, nextIndices) : CreateSelectorKeys(ordered, replacement, nextIndices);
         var keep = new HashSet<object>(RowKeyComparer);
-        for (var i = 0; i < replacement.Length; i++)
+        foreach (var key in nextKeys)
         {
-            var key = nextKeysByItem[replacement[i]];
-            nextKeys[i] = key;
-            nextIndices.Add(key, i);
             if (selected.Contains(key))
             {
                 keep.Add(key);
@@ -706,7 +789,6 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         Items = Array.AsReadOnly(replacement);
         keys = nextKeys;
         indices = nextIndices;
-        keysByItem = nextKeysByItem;
         selected.Clear();
         selected.UnionWith(keep);
         if (orders is not null)
@@ -726,6 +808,59 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
 
         Publish(new GridDataChangedEventArgs(kind, orderChanged, selectionChanged));
+    }
+
+    private object[] CreateSelectorKeys(T[] ordered, T[] replacement, Dictionary<object, int> nextIndices)
+    {
+        var orderedKeys = ValidateKeys(ordered);
+        var nextKeysByItem = new Dictionary<T, object>(ordered.Length, ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < ordered.Length; i++)
+        {
+            nextKeysByItem.Add(ordered[i], orderedKeys[i]);
+        }
+
+        var result = new object[replacement.Length];
+        for (var i = 0; i < replacement.Length; i++)
+        {
+            var key = nextKeysByItem[replacement[i]];
+            result[i] = key;
+            nextIndices.Add(key, i);
+        }
+
+        keysByItem = nextKeysByItem;
+        return result;
+    }
+
+    private object[] CreateReferenceKeys(T[] rows, Dictionary<object, int> nextIndices)
+    {
+        var result = new object[rows.Length];
+        var nextRepeatedRows = new HashSet<GridRepeatedRow>();
+        Dictionary<T, int>? numbers = null;
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var row = rows[i];
+            if (nextIndices.TryAdd(row, i))
+            {
+                result[i] = row;
+                continue;
+            }
+
+            numbers ??= [with(ReferenceEqualityComparer.Instance)];
+            var number = numbers.GetValueOrDefault(row, 1) + 1;
+            numbers[row] = number;
+            var key = new GridRepeatedRow(row, number);
+            if (repeatedRows.TryGetValue(key, out var current))
+            {
+                key = current;
+            }
+
+            nextRepeatedRows.Add(key);
+            nextIndices.Add(key, i);
+            result[i] = key;
+        }
+
+        repeatedRows = nextRepeatedRows;
+        return result;
     }
 
     private void Publish(GridDataChangedEventArgs args)
@@ -821,13 +956,31 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
 
     internal void Connect()
     {
+        ObserveSource();
+        connected = true;
+        ObserveItems();
+    }
+
+    private void ObserveSource()
+    {
         if (source is INotifyCollectionChanged notifier)
         {
             notifier.CollectionChanged += OnSourceChanged;
         }
+    }
 
-        connected = true;
-        ObserveItems();
+    private void ReplaceSource(IEnumerable value)
+    {
+        if (connected && (source is INotifyCollectionChanged notifier))
+        {
+            notifier.CollectionChanged -= OnSourceChanged;
+        }
+
+        source = value;
+        if (connected)
+        {
+            ObserveSource();
+        }
     }
 
     // Hidden rows are observed too, so a change can bring them back through the filter

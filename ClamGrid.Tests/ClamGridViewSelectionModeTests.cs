@@ -40,7 +40,7 @@ public sealed class ClamGridViewSelectionModeTests
     }
 
     [Fact]
-    public void ModeOfAnAssignedViewIsShownWithoutBreakingTheBinding()
+    public void ModeOfTheGridIsPassedToAnAssignedViewAndTheBindingKeepsWorking()
     {
         // Arrange
         var model = new Model();
@@ -55,7 +55,8 @@ public sealed class ClamGridViewSelectionModeTests
         grid.ItemsSource = view;
 
         // Assert
-        Assert.Equal(GridSelectionMode.SingleToggle, grid.SelectionMode);
+        Assert.Equal(GridSelectionMode.MultipleToggle, grid.SelectionMode);
+        Assert.Equal(GridSelectionMode.MultipleToggle, view.SelectionMode);
 
         // Act
         model.Mode = GridSelectionMode.None;
@@ -64,6 +65,117 @@ public sealed class ClamGridViewSelectionModeTests
         Assert.Equal(GridSelectionMode.None, grid.SelectionMode);
         Assert.Equal(GridSelectionMode.None, view.SelectionMode);
     }
+
+    [Theory]
+    [InlineData(GridSelectionMode.None)]
+    [InlineData(GridSelectionMode.SingleToggle)]
+    [InlineData(GridSelectionMode.MultipleToggle)]
+    public void ModeSetOnTheGridWinsOverEveryAssignedView(GridSelectionMode mode)
+    {
+        // Arrange
+        using var first = CreateView(GridSelectionMode.SingleToggle);
+        using var second = CreateView(GridSelectionMode.MultipleToggle);
+        using var grid = new TestGridView();
+        grid.SelectionMode = mode;
+        grid.Attach(300, 200);
+
+        // Act & Assert
+        foreach (var view in new[] { first, second })
+        {
+            grid.ItemsSource = view;
+            Assert.Equal(mode, grid.SelectionMode);
+            Assert.Equal(mode, view.SelectionMode);
+        }
+    }
+
+    [Fact]
+    public void ModeOfTheViewIsShownWhileTheGridHasNoModeOfItsOwn()
+    {
+        // Arrange
+        using var first = CreateView(GridSelectionMode.SingleToggle);
+        using var second = CreateView(GridSelectionMode.None);
+        using var third = CreateView(GridSelectionMode.MultipleToggle);
+        using var grid = new TestGridView();
+        grid.Attach(300, 200);
+
+        // Act & Assert
+        foreach (var (view, mode) in new[] { (first, GridSelectionMode.SingleToggle), (second, GridSelectionMode.None), (third, GridSelectionMode.MultipleToggle) })
+        {
+            grid.ItemsSource = view;
+            Assert.Equal(mode, view.SelectionMode);
+            Assert.Equal(mode, grid.GetValue(ClamGridView.SelectionModeProperty));
+        }
+    }
+
+    [Fact]
+    public void ModeSetToTheShownValueBelongsToTheGrid()
+    {
+        // Arrange
+        using var first = CreateView(GridSelectionMode.SingleToggle);
+        using var second = CreateView(GridSelectionMode.MultipleToggle);
+        using var third = CreateView(GridSelectionMode.None);
+        using var grid = new TestGridView();
+        grid.ItemsSource = first;
+
+        // Act
+        grid.SelectionMode = GridSelectionMode.SingleToggle;
+        grid.ItemsSource = second;
+
+        // Assert
+        Assert.Equal(GridSelectionMode.SingleToggle, second.SelectionMode);
+
+        // Act
+        grid.ClearValue(ClamGridView.SelectionModeProperty);
+        grid.ItemsSource = third;
+
+        // Assert
+        Assert.Equal(GridSelectionMode.None, third.SelectionMode);
+        Assert.Equal(GridSelectionMode.None, grid.SelectionMode);
+    }
+
+    [Fact]
+    public void ModeOfTheGridFollowsTheViewAndIsCarriedToTheNextView()
+    {
+        // Arrange
+        using var first = CreateView(GridSelectionMode.MultipleToggle);
+        using var second = CreateView(GridSelectionMode.MultipleToggle);
+        using var grid = new TestGridView();
+        grid.SelectionMode = GridSelectionMode.SingleToggle;
+        grid.Attach(300, 200);
+        grid.ItemsSource = first;
+
+        // Act
+        first.SelectionMode = GridSelectionMode.None;
+        grid.ItemsSource = second;
+
+        // Assert
+        Assert.Equal(GridSelectionMode.None, grid.SelectionMode);
+        Assert.Equal(GridSelectionMode.None, second.SelectionMode);
+    }
+
+    [Fact]
+    public void RefusedViewLeavesThePropertyUsable()
+    {
+        // Arrange
+        using var view = CreateView(GridSelectionMode.MultipleToggle);
+        using var grid = new TestGridView();
+        grid.SelectionMode = GridSelectionMode.SingleToggle;
+        var disposed = CreateView(GridSelectionMode.MultipleToggle);
+        disposed.Dispose();
+
+        // Act & Assert
+        Assert.Throws<ObjectDisposedException>(() => grid.ItemsSource = disposed);
+        Assert.Null(grid.ItemsSource);
+
+        // Act
+        grid.ItemsSource = view;
+
+        // Assert
+        Assert.Same(view, grid.DataView);
+        Assert.Equal(GridSelectionMode.SingleToggle, view.SelectionMode);
+    }
+
+    private static GridDataView<object> CreateView(GridSelectionMode mode) => new(new[] { new object(), new object() }) { SelectionMode = mode };
 
     private sealed class Model : INotifyPropertyChanged
     {

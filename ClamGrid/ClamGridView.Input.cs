@@ -135,13 +135,18 @@ public partial class ClamGridView
         switch (e.ActionType)
         {
             case SKTouchAction.Pressed:
+                var stopped = inertia.IsRunning;
                 StopInertia();
                 if (gesture.State == GridGestureState.Idle)
                 {
                     pressPoint = point;
                     pressHit = HitTest(point.X, point.Y);
-                    PrepareRowDrag();
-                    resizeColumn = AllowColumnResizing ? CurrentLayout?.HitTestColumnBoundary(point.X, point.Y) ?? -1 : -1;
+                    if (!stopped)
+                    {
+                        PrepareRowDrag();
+                    }
+
+                    resizeColumn = AllowColumnResizing && !stopped ? CurrentLayout?.HitTestColumnBoundary(point.X, point.Y) ?? -1 : -1;
                     if ((resizeColumn >= 0) && !ArrangedColumns[resizeColumn].AllowResizing)
                     {
                         resizeColumn = -1;
@@ -161,6 +166,11 @@ public partial class ClamGridView
                 }
                 else
                 {
+                    if (stopped)
+                    {
+                        gesture.DropTarget();
+                    }
+
                     StartInputTimer();
                     SetParentIntercept(false);
                 }

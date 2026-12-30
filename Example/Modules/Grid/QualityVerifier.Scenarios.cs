@@ -10,6 +10,7 @@ public sealed partial class QualityVerifier
         foreach (var scenario in ListScenario.All)
         {
             report($"一覧条件: {scenario.Title}");
+            data?.ClearSelection();
             grid.ItemsSource = null;
             data?.Dispose();
             data = scenario.CreateData(120);

@@ -14,7 +14,7 @@ using SkiaSharp.Views.Maui.Controls;
 public partial class ClamGridView : SKCanvasView, IDisposable
 {
     public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(ClamGridView), validateValue: static (bindable, value) => ((ClamGridView)bindable).PrepareDataView((IEnumerable?)value), propertyChanged: OnItemsSourceChanged);
-    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(GridSelectionMode), typeof(ClamGridView), GridSelectionMode.MultipleToggle, validateValue: static (_, value) => ValidateSelectionMode(value, nameof(SelectionMode)), propertyChanged: OnSelectionModeChanged);
+    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(GridSelectionMode), typeof(ClamGridView), GridSelectionMode.MultipleToggle, validateValue: static (bindable, value) => ((ClamGridView)bindable).PrepareSelectionMode(value, nameof(SelectionMode)), propertyChanged: OnSelectionModeChanged);
     public static readonly BindableProperty EmptyTextProperty = BindableProperty.Create(nameof(EmptyText), typeof(string), typeof(ClamGridView), propertyChanged: OnEmptyTextChanged);
 
     private static readonly SKColor AccentColor = new(0x25, 0x63, 0xEB);
@@ -22,6 +22,8 @@ public partial class ClamGridView : SKCanvasView, IDisposable
     private GridDataView<object>? ownedDataView;
     private GridDataView<object>? preparedDataView;
     private bool dataSubscribed;
+    private bool applyingSelectionMode;
+    private bool selectionModeFromView;
     private long inputGeneration;
     private long lastResetVersion;
     private GridRenderer? renderer;
@@ -204,6 +206,10 @@ public partial class ClamGridView : SKCanvasView, IDisposable
 
         AttachPlatform();
         InvalidateSurface();
+        if (!disposed)
+        {
+            PublishDetachedChanges();
+        }
     }
 
     protected override void OnPropertyChanged(string? propertyName = null)
@@ -570,9 +576,16 @@ public partial class ClamGridView : SKCanvasView, IDisposable
     private bool PrepareDataView(IEnumerable? source)
     {
         preparedDataView = null;
-        if (BeginChange() && (source is not IGridDataView) && !Equals(source, ItemsSource))
+        if (BeginChange() && !Equals(source, ItemsSource))
         {
-            preparedDataView = new GridDataView<object>(source ?? Array.Empty<object>(), null, false);
+            if (source is not IGridDataView view)
+            {
+                preparedDataView = new GridDataView<object>(source ?? Array.Empty<object>(), null, false);
+            }
+            else if (IsSet(SelectionModeProperty) && !selectionModeFromView)
+            {
+                ApplySelectionMode(view, (GridSelectionMode)GetValue(SelectionModeProperty));
+            }
         }
 
         return true;
@@ -633,14 +646,30 @@ public partial class ClamGridView : SKCanvasView, IDisposable
     private static void OnSelectionModeChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var grid = (ClamGridView)bindable;
-        if (grid.BeginChange() && (grid.DataView is { } view) && (view.SelectionMode != (GridSelectionMode)newValue))
+        if (grid.BeginChange() && (grid.DataView is { } view))
         {
-            view.SelectionMode = (GridSelectionMode)newValue;
+            ApplySelectionMode(view, (GridSelectionMode)newValue);
         }
     }
 
-    private static bool ValidateSelectionMode(object? value, string name) =>
-        (value is not GridSelectionMode mode) || Enum.IsDefined(mode) ? true : throw new ArgumentOutOfRangeException(name, value, "The selection mode is not defined.");
+    private static void ApplySelectionMode(IGridDataView view, GridSelectionMode mode)
+    {
+        if (view.SelectionMode != mode)
+        {
+            view.SelectionMode = mode;
+        }
+    }
+
+    private bool PrepareSelectionMode(object? value, string name)
+    {
+        if ((value is GridSelectionMode mode) && !Enum.IsDefined(mode))
+        {
+            throw new ArgumentOutOfRangeException(name, value, "The selection mode is not defined.");
+        }
+
+        selectionModeFromView &= applyingSelectionMode;
+        return true;
+    }
 
     private static bool ValidateItems(object? value, string name) =>
         (value is IEnumerable<object?> items) && items.Contains(null) ? throw new ArgumentNullException(name, "The items must not be null.") : true;
@@ -658,7 +687,26 @@ public partial class ClamGridView : SKCanvasView, IDisposable
     {
         if ((DataView is { } view) && ((GridSelectionMode)GetValue(SelectionModeProperty) != view.SelectionMode))
         {
-            SetValueFromRenderer(SelectionModeProperty, view.SelectionMode);
+            selectionModeFromView |= !IsSet(SelectionModeProperty);
+            applyingSelectionMode = true;
+            try
+            {
+                SetValueFromRenderer(SelectionModeProperty, view.SelectionMode);
+            }
+            finally
+            {
+                applyingSelectionMode = false;
+            }
+        }
+    }
+
+    private void PublishDetachedChanges()
+    {
+        PublishSelectionMode();
+        PublishDetachedSortOrders();
+        if (PublishDetachedSelectedKeys())
+        {
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 

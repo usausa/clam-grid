@@ -8,6 +8,7 @@ public partial class ClamGridView
     public static readonly BindableProperty SortCycleProperty = BindableProperty.Create(nameof(SortCycle), typeof(GridSortCycle), typeof(ClamGridView), GridSortCycle.AscendingDescending);
 
     private GridSortOrder[]? requestedSortOrders;
+    private bool sortOrdersPending;
     private bool applyingSortOrders;
 
     // Sort keys and directions of the data view; the applied value is written back for TwoWay bindings, an empty list clears the sort and null leaves the view unchanged
@@ -35,23 +36,38 @@ public partial class ClamGridView
 
         // Orders set before the data view are applied when it arrives
         grid.requestedSortOrders = (newValue as IEnumerable<GridSortOrder>)?.ToArray();
-        grid.ApplyRequestedSortOrders();
+        grid.sortOrdersPending = grid.requestedSortOrders is not null;
+        if (grid.sortOrdersPending)
+        {
+            grid.ApplyRequestedSortOrders();
+        }
     }
 
     // Owned views wrap plain sources without sort keys, so requests wait for a real data view
     private void ApplyRequestedSortOrders()
     {
-        if ((requestedSortOrders is not { } orders) || (ownedDataView is not null) || (DataView is not { } view))
+        if ((ownedDataView is not null) || (DataView is not { } view))
         {
             return;
         }
 
-        if (!orders.SequenceEqual(view.SortOrders))
+        if ((requestedSortOrders is { } orders) && (sortOrdersPending || (view.SortOrders.Count == 0)) && !orders.SequenceEqual(view.SortOrders))
         {
             view.RestoreSortOrders(orders);
         }
 
-        PublishSortOrders();
+        if ((requestedSortOrders is not null) || (view.SortOrders.Count > 0))
+        {
+            PublishSortOrders();
+        }
+    }
+
+    private void PublishDetachedSortOrders()
+    {
+        if ((DataView is { } view) && !(requestedSortOrders ?? []).SequenceEqual(view.SortOrders))
+        {
+            PublishSortOrders();
+        }
     }
 
     // Writes the value back as a control side change so OneWay bindings survive and TwoWay bindings update the source
@@ -63,6 +79,7 @@ public partial class ClamGridView
         }
 
         requestedSortOrders = view.SortOrders.ToArray();
+        sortOrdersPending = false;
         if ((GetValue(SortOrdersProperty) is IReadOnlyList<GridSortOrder> current) && current.SequenceEqual(view.SortOrders))
         {
             return;

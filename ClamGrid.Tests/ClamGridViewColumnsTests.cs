@@ -77,7 +77,6 @@ public sealed class ClamGridViewColumnsTests
         grid.ItemsSource = new[] { row };
 
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => grid.ItemsSource = new[] { row, row });
         Assert.Throws<ArgumentException>(() => grid.ItemsSource = new[] { row, null });
         Assert.Throws<ArgumentException>(() => grid.ItemsSource = Enumerable.Repeat(1, 2));
         Assert.Equal(1, grid.RowCount);

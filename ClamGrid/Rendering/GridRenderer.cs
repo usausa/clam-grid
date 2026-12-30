@@ -18,6 +18,7 @@ internal sealed class GridRenderer : IDisposable
     private readonly FontResolver fonts;
     private readonly float fontSize;
     private readonly SKPaint paint = new() { IsAntialias = true };
+    private readonly SKPaint fillPaint = new() { IsAntialias = false };
     private readonly Dictionary<string, string[]> headerLines = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, string[]> cellLines = [with(StringComparer.Ordinal)];
     private readonly Dictionary<(bool Descending, int Number), string> headerMarks = [];
@@ -222,6 +223,7 @@ internal sealed class GridRenderer : IDisposable
     public void Dispose()
     {
         paint.Dispose();
+        fillPaint.Dispose();
         fonts.Dispose();
     }
 
@@ -475,9 +477,8 @@ internal sealed class GridRenderer : IDisposable
 
     private void Fill(SKCanvas canvas, GridRect rect, Color color)
     {
-        paint.Style = SKPaintStyle.Fill;
-        paint.Color = color.ToSKColor();
-        canvas.DrawRect(ToSkRect(rect), paint);
+        fillPaint.Color = color.ToSKColor();
+        canvas.DrawRect(ToSkRect(rect), fillPaint);
     }
 
     // Marks the right edge of the frozen columns so the boundary to the scrolling columns stays visible

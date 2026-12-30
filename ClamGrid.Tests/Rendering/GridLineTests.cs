@@ -86,6 +86,44 @@ public sealed class GridLineTests
         Assert.Equal(0, CountOnColumn(bitmap, 359 * Scale, line));
     }
 
+    [Theory]
+    [InlineData(2f, 10.3)]
+    [InlineData(2.625f, 0.5)]
+    [InlineData(2.625f, 10.3)]
+    [InlineData(3f, 10.4)]
+    public void FillsLeaveNoSeamWithoutLines(float scale, double scroll)
+    {
+        // Arrange
+        var black = Colors.Black;
+        var style = new GridStyle
+        {
+            ScrollBarVisible = false,
+            HorizontalLinesVisible = false,
+            VerticalLinesVisible = false,
+            HeaderBackground = black,
+            HeaderTextColor = black,
+            RowHeaderBackground = black,
+            SelectedBackground = black,
+            SelectedTextColor = black
+        };
+        var items = Enumerable.Range(0, 50).Select(static x => new Item($"{x}")).ToArray();
+        using var view = new GridDataView<Item>(items);
+        view.SelectAll();
+        GridColumn[] columns = [Column("first"), Column("second"), Column("third")];
+        var layout = new GridLayout([100, 90.5, 150], items.Length, RowHeight, 40, 48, ViewportWidth, ViewportHeight);
+        layout.ScrollTo(3.3, scroll);
+        using var renderer = new GridRenderer(style);
+        using var bitmap = new SKBitmap((int)(ViewportWidth * scale), (int)(ViewportHeight * scale));
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Scale(bitmap.Width / (float)ViewportWidth, bitmap.Height / (float)ViewportHeight);
+
+        // Act
+        renderer.Render(canvas, layout, columns, view.Items, view, false);
+
+        // Assert
+        Assert.All(bitmap.Pixels, static pixel => Assert.Equal(SKColors.Black, pixel));
+    }
+
     private static SKBitmap Render(GridStyle style)
     {
         Item[] items = [new("a"), new("b"), new("c")];

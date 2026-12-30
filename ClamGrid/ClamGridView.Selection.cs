@@ -7,6 +7,7 @@ public partial class ClamGridView
     public static readonly BindableProperty SelectedKeysProperty = BindableProperty.Create(nameof(SelectedKeys), typeof(IReadOnlyList<object>), typeof(ClamGridView), defaultBindingMode: BindingMode.TwoWay, validateValue: static (_, value) => ValidateItems(value, nameof(SelectedKeys)), propertyChanged: OnSelectedKeysChanged);
 
     private object[]? requestedSelectedKeys;
+    private bool selectedKeysPending;
     private bool applyingSelectedKeys;
 
     [AllowNull]
@@ -25,22 +26,40 @@ public partial class ClamGridView
         }
 
         grid.requestedSelectedKeys = (newValue as IEnumerable<object>)?.ToArray();
-        grid.ApplyRequestedSelectedKeys();
+        grid.selectedKeysPending = grid.requestedSelectedKeys is not null;
+        if (grid.selectedKeysPending)
+        {
+            grid.ApplyRequestedSelectedKeys();
+        }
     }
 
     private void ApplyRequestedSelectedKeys()
     {
-        if ((requestedSelectedKeys is not { } keys) || (DataView is not { } view))
+        if ((ItemsSource is null) || (DataView is not { } view))
         {
             return;
         }
 
-        if (!keys.SequenceEqual(view.SelectedKeys, view.RowKeyComparer))
+        if ((requestedSelectedKeys is { } keys) && (selectedKeysPending || (view.SelectedCount == 0)) && !keys.SequenceEqual(view.SelectedKeys, view.RowKeyComparer))
         {
             view.SetSelectedKeys(keys);
         }
 
+        if ((requestedSelectedKeys is not null) || (view.SelectedCount > 0))
+        {
+            PublishSelectedKeys();
+        }
+    }
+
+    private bool PublishDetachedSelectedKeys()
+    {
+        if ((ItemsSource is null) || (DataView is not { } view) || (requestedSelectedKeys ?? []).SequenceEqual(view.SelectedKeys, view.RowKeyComparer))
+        {
+            return false;
+        }
+
         PublishSelectedKeys();
+        return true;
     }
 
     private void PublishSelectedKeys()
@@ -51,6 +70,7 @@ public partial class ClamGridView
         }
 
         requestedSelectedKeys = view.SelectedKeys.ToArray();
+        selectedKeysPending = false;
         if ((GetValue(SelectedKeysProperty) is IReadOnlyList<object> current) && current.SequenceEqual(view.SelectedKeys, view.RowKeyComparer))
         {
             return;

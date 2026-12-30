@@ -37,8 +37,18 @@ public sealed partial class QualityVerifier
         Check("xaml: unresolved column renders empty", grid.VisibleColumns()[0].ValueAccessor.GetValue(data[0]) is null);
         Check("binding: normalized orders are written back to the source", (orders.Orders?.Count == scenario.Columns.Count) && (orders.Orders[0] == new GridColumnState("DeptCode", true)) && orders.Orders.Skip(1).All(static order => !order.IsVisible) && ReferenceEquals(orders.Orders, grid.ColumnStates));
 
-        var frame = await NextFrameAsync(() => grid.ValueAccessors = accessors).ConfigureAwait(true);
-        Check("xaml: value accessors are resolved by key", (frame.RenderedCells > 0) && grid.VisibleColumns().All(column => column.ValueAccessor.GetValue(data[0]) is string));
+        var values = new List<object?>();
+        await NextFrameAsync(() =>
+        {
+            grid.CellColors = context =>
+            {
+                values.Add(context.Value);
+                return context.DefaultColors;
+            };
+            grid.ValueAccessors = accessors;
+        }).ConfigureAwait(true);
+        grid.CellColors = null;
+        Check("xaml: value accessors are resolved by key", (values.Count > 0) && values.All(static value => value is string));
         Check("xaml: format survives accessor resolution", grid.VisibleColumns().All(static column => column.Format == "N0"));
 
         await NextFrameAsync(() => orders.Orders = [new("CustomerName", true), new("DeptCode", true)]).ConfigureAwait(true);
@@ -77,6 +87,9 @@ public sealed partial class QualityVerifier
         Check("xaml: unknown key is reported when accessors are set", missing);
         var sorts = new OrderSource { Sorts = [new("DeptCode", true), new("Unknown")] };
         using var other = scenario.CreateData(10);
+        other.RestoreSortOrders([]);
+        using var sorted = scenario.CreateData(10);
+        var sortedOrders = sorted.SortOrders.ToArray();
         await NextFrameAsync(() =>
         {
             grid.ItemsSource = null;
@@ -104,6 +117,8 @@ public sealed partial class QualityVerifier
         grid.SortByColumn(grid.VisibleColumns()[0].Key);
         Check("cycle: descending first", other.SortOrders[0] == new GridSortOrder("DeptCode", true));
         grid.SortCycle = GridSortCycle.AscendingDescending;
+        grid.ItemsSource = sorted;
+        Check("binding: sort orders of a sorted data view win", (sortedOrders.Length > 1) && sorted.SortOrders.SequenceEqual(sortedOrders) && (sorts.Sorts?.SequenceEqual(sortedOrders) ?? false));
         grid.RemoveBinding(ClamGridView.SortOrdersProperty);
         grid.RemoveBinding(ClamGridView.ColumnStatesProperty);
         grid.ValueAccessors = null;

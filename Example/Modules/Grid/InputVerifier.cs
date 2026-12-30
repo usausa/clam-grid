@@ -228,7 +228,7 @@ public sealed partial class InputVerifier : IDisposable
         source[0].Name = "更新";
         var changedY = grid.ScrollY;
         await Task.Delay(80).ConfigureAwait(true);
-        Check("data update stops inertia", !grid.IsInertiaRunning && grid.ScrollY.Equals(changedY));
+        Check("data update keeps inertia", grid.IsInertiaRunning && (grid.ScrollY > changedY));
         grid.ScrollTo(0, Double.MaxValue);
         var endY = grid.ScrollY;
         await DragAsync(230, 210, 230, 80).ConfigureAwait(true);

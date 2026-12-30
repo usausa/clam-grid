@@ -149,6 +149,131 @@ public sealed class ClamGridViewInputTests
         Assert.Equal("B", grid.HitTest(300, 60).ColumnKey);
     }
 
+    [Fact]
+    public void PressThatStopsTheInertiaDoesNotTapButCanStillPan()
+    {
+        // Arrange
+        using var grid = CreateGrid(Rows(200), 300, 400);
+        var tapped = 0;
+        grid.CellTapped += (_, _) => tapped++;
+        Fling(grid);
+
+        // Assert
+        Assert.True(grid.IsInertiaRunning);
+
+        // Act
+        grid.Press(150, 200);
+        grid.Release(150, 200);
+
+        // Assert
+        Assert.False(grid.IsInertiaRunning);
+        Assert.Equal(0, tapped);
+        Assert.Equal(0, grid.SelectedCount);
+
+        // Act
+        grid.Press(150, 200);
+        grid.Release(150, 200);
+
+        // Assert
+        Assert.Equal(1, tapped);
+        Assert.Equal(1, grid.SelectedCount);
+
+        // Arrange
+        Fling(grid);
+        var offset = grid.ScrollY;
+
+        // Act
+        grid.Press(150, 300);
+        grid.Move(150, 250);
+
+        // Assert
+        Assert.Equal(GridGestureState.Panning, grid.InputState);
+        Assert.Equal(offset + 50, grid.ScrollY);
+    }
+
+    [Fact]
+    public void PressThatStopsTheInertiaDoesNotLongPress()
+    {
+        // Arrange
+        using var grid = CreateGrid(Rows(200), 300, 400);
+        var pressed = 0;
+        grid.CellLongPressed += (_, _) => pressed++;
+        Fling(grid);
+
+        // Act
+        grid.Press(150, 200);
+        Thread.Sleep((int)GridGestureController.LongPressMilliseconds + 50);
+        grid.Release(150, 200);
+
+        // Assert
+        Assert.Equal(0, pressed);
+        Assert.Equal(0, grid.SelectedCount);
+    }
+
+    [Fact]
+    public void PressThatStopsTheInertiaOnAHeaderNeitherSortsNorResizes()
+    {
+        // Arrange
+        using var view = new GridDataView<Row>(Rows(200));
+        view.RegisterSort("A", static x => x.Value);
+        using var grid = CreateGrid(view, 300, 400, 4, 200);
+        Fling(grid);
+
+        // Act
+        grid.Press(100, 20);
+        grid.Release(100, 20);
+
+        // Assert
+        Assert.Empty(view.SortOrders);
+
+        // Arrange
+        Fling(grid);
+
+        // Act
+        grid.Press(200, 20);
+        grid.Move(150, 20);
+
+        // Assert
+        Assert.Equal(GridGestureState.Panning, grid.InputState);
+        Assert.Equal(50, grid.ScrollX);
+
+        // Act
+        grid.Release(150, 20);
+
+        // Assert
+        Assert.All(grid.ColumnStates, static state => Assert.Null(state.Width));
+    }
+
+    [Fact]
+    public void PressThatStopsTheInertiaOnARowHeaderDoesNotDragTheRow()
+    {
+        // Arrange
+        ObservableCollection<Row> rows = [with(Rows(200))];
+        using var view = new GridDataView<Row>(rows);
+        using var grid = CreateGrid(view, 300, 400);
+        grid.RowHeaderWidth = 40;
+        grid.AllowRowDragging = true;
+        grid.RowMover = new GridRowMover<Row>(rows, view);
+        Fling(grid);
+        var offset = grid.ScrollY;
+
+        // Act
+        grid.Press(20, 300);
+        grid.Move(20, 250);
+
+        // Assert
+        Assert.Equal(GridGestureState.Panning, grid.InputState);
+        Assert.Equal(offset + 50, grid.ScrollY);
+    }
+
+    private static void Fling(TestGridView grid)
+    {
+        grid.Press(150, 380);
+        grid.Move(150, 300);
+        grid.Move(150, 200);
+        grid.Release(150, 200);
+    }
+
     private static TestGridView CreateGrid(IEnumerable rows, double width, double height, int columns = 3, double columnWidth = 100)
     {
         var grid = new TestGridView { RowHeight = 40, HeaderHeight = 40, RowHeaderWidth = 0 };
