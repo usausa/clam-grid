@@ -607,7 +607,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         return positions.Select(index => rows[index]).ToArray();
     }
 
-    private (Func<T, T, bool, int> Comparison, bool Descending)[] CreateComparisons(IReadOnlyList<GridSortOrder> orders) =>
+    private (Func<T, T, bool, int> Comparison, bool Descending)[] CreateComparisons(IEnumerable<GridSortOrder> orders) =>
         orders.Select(order => (comparers[order.Key], order.Descending)).ToArray();
 
 #pragma warning disable CA1031
@@ -1203,7 +1203,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     {
         public int Compare(T? x, T? y)
         {
-            foreach (var entry in comparisons)
+            foreach (var entry in comparisons.AsSpan())
             {
                 var result = entry.Comparison(x!, y!, entry.Descending);
                 if (result != 0)
