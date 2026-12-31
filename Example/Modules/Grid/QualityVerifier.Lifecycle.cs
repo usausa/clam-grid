@@ -5,7 +5,7 @@ public sealed partial class QualityVerifier
     // ReSharper disable AccessToDisposedClosure
     private async Task VerifyLifecycleAsync()
     {
-        report("寿命検証: Handler再接続・画面の生成と破棄");
+        report("ライフサイクル検証: Handler再接続・画面の生成と破棄");
         grid.ItemsSource = null;
         data?.Dispose();
         var scenario = ListScenario.All[2];

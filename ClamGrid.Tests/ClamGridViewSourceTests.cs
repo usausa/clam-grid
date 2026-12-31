@@ -339,6 +339,32 @@ public sealed class ClamGridViewSourceTests
         Assert.Equal([2, 1, 0], view.Select(static x => x.Id));
     }
 
+    [Fact]
+    public void AnAttachKeepsTheScrollPositionOfAListInsideTheRows()
+    {
+        // Arrange
+        var rows = Enumerable.Range(0, 100).Select(static x => new Row(x)).ToList();
+        using var grid = CreateAttachedGrid(new Model { Rows = rows });
+        grid.ScrollTo(0, 1000);
+
+        // Act
+        grid.Handler = null;
+        grid.Attach(300, 400);
+
+        // Assert
+        Assert.Equal(1000, grid.ScrollY);
+
+        // Act
+        grid.Handler = null;
+        rows.RemoveRange(20, 80);
+        grid.Attach(300, 400);
+        var body = grid.BodyBounds;
+
+        // Assert
+        Assert.True(body.Height > 0);
+        Assert.InRange(grid.ScrollY, 1, 999);
+    }
+
     private static TestGridView CreateAttachedGrid(Model model)
     {
         var grid = new TestGridView();

@@ -31,6 +31,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     private T? pendingItem;
     private bool pendingReset;
     private bool sourcePending;
+    private bool rebuildPending;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -720,6 +721,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         finally
         {
             synchronizing = false;
+            rebuildPending |= !committed;
         }
 
         DrainChanges();
@@ -792,6 +794,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         Items = Array.AsReadOnly(replacement);
         keys = nextKeys;
         indices = nextIndices;
+        rebuildPending = false;
         selected.Clear();
         selected.UnionWith(keep);
         if (orders is not null)
@@ -965,7 +968,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
 
     private bool TryUpdateItem(T item)
     {
-        if (sourcePending || (repeatedRows.Count > 0) || ((sortCallback is not null) && (SortOrders.Count > 0)) || !TryFindPlace(item, out var row, out var shown))
+        if (sourcePending || rebuildPending || (repeatedRows.Count > 0) || ((sortCallback is not null) && (SortOrders.Count > 0)) || !TryFindPlace(item, out var row, out var shown))
         {
             return false;
         }
@@ -1008,19 +1011,27 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
                 return false;
             }
 
-            shown = (index, FindPlace(items, index));
-            row = shown;
-            if (!ReferenceEquals(allRows, items) && (SortOrders.Count > 0))
+            if (SortOrders.Count == 0)
             {
-                var position = Array.FindIndex(allRows, x => ReferenceEquals(x, item));
-                if ((keySelector is null) && (Array.FindLastIndex(allRows, x => ReferenceEquals(x, item)) != position))
-                {
-                    return false;
-                }
-
-                row = (position, FindPlace(allRows, position));
+                shown = (index, index);
+                row = shown;
+                return version == Version;
             }
 
+            var filtered = !ReferenceEquals(allRows, items);
+            var position = filtered ? Array.FindIndex(allRows, x => ReferenceEquals(x, item)) : index;
+            if (filtered && (keySelector is null) && (Array.FindLastIndex(allRows, x => ReferenceEquals(x, item)) != position))
+            {
+                return false;
+            }
+
+            if (!AreOtherRowsOrdered(position))
+            {
+                return false;
+            }
+
+            shown = (index, FindPlace(items, index));
+            row = filtered ? (position, FindPlace(allRows, position)) : shown;
             return version == Version;
         }
         catch (InvalidOperationException)
@@ -1033,9 +1044,31 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
     }
 
+    private bool AreOtherRowsOrdered(int index)
+    {
+        var comparer = new RowComparer(this, -1);
+        var previous = index == 0 ? 1 : 0;
+        for (var i = previous + 1; i < allRows.Length; i++)
+        {
+            if (i == index)
+            {
+                continue;
+            }
+
+            if (~Array.BinarySearch(allRows, previous, 1, allRows[i], comparer) == previous)
+            {
+                return false;
+            }
+
+            previous = i;
+        }
+
+        return true;
+    }
+
     private int FindPlace(T[] rows, int index)
     {
-        if ((SortOrders.Count == 0) || (index < 0))
+        if (index < 0)
         {
             return index;
         }

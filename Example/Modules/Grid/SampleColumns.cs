@@ -12,7 +12,7 @@ internal static class SampleColumns
         new("discontinued", "廃番", new GridValueAccessor<SampleRow, bool>(static x => x.IsDiscontinued, static (x, value) => x.IsDiscontinued = value)) { Width = GridColumnWidth.Absolute(64), IsBoolean = true },
         new("status", "状態", new GridValueAccessor<SampleRow, string>(static x => x.Status)) { Width = GridColumnWidth.Absolute(64), Alignment = TextAlignment.Center },
         new("code", "コード", new GridValueAccessor<SampleRow, string>(static x => x.Code)) { Width = GridColumnWidth.Absolute(120) },
-        new("name", "顧客名", new GridValueAccessor<SampleRow, string>(static x => x.Name)) { Width = GridColumnWidth.Absolute(200) },
+        new("name", "商品名", new GridValueAccessor<SampleRow, string>(static x => x.Name)) { Width = GridColumnWidth.Absolute(200) },
         new("category", "カテゴリ", new GridValueAccessor<SampleRow, string>(static x => x.Category)) { Width = GridColumnWidth.Auto },
         new("warehouse", "倉庫", new GridValueAccessor<SampleRow, int>(static x => x.Warehouse)) { Width = GridColumnWidth.Absolute(72), Alignment = TextAlignment.End },
         new("supplier", "仕入先", new GridValueAccessor<SampleRow, string>(static x => x.Supplier)) { Width = GridColumnWidth.Auto },
@@ -27,7 +27,7 @@ internal static class SampleColumns
     public static GridColumn[] CreateColor() =>
     [
         new("discontinued", "廃番", new GridValueAccessor<SampleRow, bool>(static x => x.IsDiscontinued, static (x, value) => x.IsDiscontinued = value)) { Width = GridColumnWidth.Absolute(64), IsBoolean = true, AllowSorting = false },
-        new("name", "顧客名", new GridValueAccessor<SampleRow, string>(static x => x.Name)) { Width = GridColumnWidth.Star(), MinWidth = 160 },
+        new("name", "商品名", new GridValueAccessor<SampleRow, string>(static x => x.Name)) { Width = GridColumnWidth.Star(), MinWidth = 160 },
         new("difference", "在庫差異", new GridValueAccessor<SampleRow, int>(static x => x.Difference)) { Width = GridColumnWidth.Absolute(96), Alignment = TextAlignment.End, HeaderTextColor = Colors.White, HeaderBackground = Color.FromArgb("#4F46E5") }
     ];
 

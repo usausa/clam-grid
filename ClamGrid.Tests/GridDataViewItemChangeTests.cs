@@ -86,7 +86,7 @@ public sealed class GridDataViewItemChangeTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public void AChangeReadsOnlyTheChangedRow(bool sorted, bool filtered)
+    public void AChangeReadsTheKeyAndTheFilterOfTheChangedRowOnly(bool sorted, bool filtered)
     {
         // Arrange
         var rows = new ObservableCollection<Row>(Enumerable.Range(0, 1000).Select(static x => new Row(x) { Name = x, Group = 1 }));
@@ -124,8 +124,101 @@ public sealed class GridDataViewItemChangeTests
 
         // Assert
         Assert.Equal((1, filtered ? 1 : 0), (read, tested));
-        Assert.InRange(compared, sorted ? 1 : 0, sorted ? 50 : 0);
+        Assert.InRange(compared, sorted ? 1 : 0, sorted ? 1050 : 0);
         Assert.Same(rows[500], view[sorted ? 899 : 500]);
+    }
+
+    [Theory]
+    [InlineData(false, 7)]
+    [InlineData(true, 8)]
+    public void RowsWrittenBeforeTheirNotificationsEndInOrder(bool filtered, uint seed)
+    {
+        // Arrange
+        var random = new Sequence(seed);
+        var rows = new ObservableCollection<QuietRow>(Enumerable.Range(0, 30).Select(static x => new QuietRow { Name = x }));
+        using var view = new GridDataView<QuietRow>(rows);
+        view.RegisterSort("name", static x => x.Name);
+        view.SortBy("name");
+        view.Filter = filtered ? static x => x.Name % 3 != 0 : null;
+
+        for (var step = 0; step < 300; step++)
+        {
+            // Act
+            var changed = Enumerable.Range(0, 4).Select(_ => rows[random.Next(rows.Count)]).ToArray();
+            foreach (var row in changed)
+            {
+                row.Name = random.Next(100);
+            }
+
+            foreach (var row in changed)
+            {
+                row.Notify();
+            }
+
+            // Assert
+            Assert.Equal(rows.Select(static x => x.Name).Where(x => !filtered || (x % 3 != 0)).Order(), view.Select(static x => x.Name));
+        }
+    }
+
+    [Fact]
+    public void RowsChangedDuringAFailedSortMoveWhenItWorksAgain()
+    {
+        // Arrange
+        var rows = CreateRows(1, 2, 3, 4, 5);
+        using var view = new GridDataView<Row>(rows, static x => x.Id);
+        view.RegisterComparer("name", static (left, right, _) => (left.Name < 0) || (right.Name < 0) ? throw new NotSupportedException() : left.Name.CompareTo(right.Name));
+        view.SortBy("name");
+        view.Filter = static x => x.Group >= 0;
+        rows[2].Name = -1;
+        rows[0].Name = 9;
+        rows[1].Group = -1;
+
+        // Act
+        rows[2].Name = 3;
+
+        // Assert
+        Assert.Equal([rows[2], rows[3], rows[4], rows[0]], view);
+    }
+
+    [Fact]
+    public void AChangeAfterTheSortCallbackIsClearedUsesTheRegisteredSort()
+    {
+        // Arrange
+        var rows = CreateRows(0, 1, 2, 3);
+        using var view = CreateView(rows, true);
+        view.SetSortCallback(["name"], static (items, _) => items.OrderByDescending(static x => x.Name));
+        view.SortBy("name");
+        view.ClearSortCallback();
+
+        // Act
+        rows[0].Name = 9;
+
+        // Assert
+        Assert.Equal([rows[1], rows[2], rows[3], rows[0]], view);
+    }
+
+    [Fact]
+    public void AFilterWhoseReadRaisesANotificationIsApplied()
+    {
+        // Arrange
+        var rows = CreateRows(0, 1, 2);
+        using var view = CreateView(rows, true);
+        var notified = false;
+
+        // Act
+        view.Filter = x =>
+        {
+            if (!notified)
+            {
+                notified = true;
+                rows[2].Group = 1;
+            }
+
+            return x.Name > 0;
+        };
+
+        // Assert
+        Assert.Equal([rows[1], rows[2]], view);
     }
 
     [Fact]
@@ -371,6 +464,15 @@ public sealed class GridDataViewItemChangeTests
             state = unchecked((state * 1664525u) + 1013904223u);
             return (int)((state >> 8) % (uint)count);
         }
+    }
+
+    private sealed class QuietRow : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public int Name { get; set; }
+
+        public void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
     }
 
     private sealed class Row(int id) : INotifyPropertyChanged

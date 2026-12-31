@@ -200,8 +200,12 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         base.OnHandlerChanged();
         if (!disposed && (Handler is not null))
         {
-            ownedDataView?.Resume();
-            if ((DataView is { } view) && (lastResetVersion != view.ResetVersion))
+            if (ownedDataView is { } owned)
+            {
+                owned.Resume();
+                lastResetVersion = owned.ResetVersion;
+            }
+            else if ((DataView is { } view) && (lastResetVersion != view.ResetVersion))
             {
                 CurrentLayout = null;
                 lastResetVersion = view.ResetVersion;

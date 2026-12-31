@@ -93,7 +93,7 @@ After `Dispose()`, property changes are ignored and the methods that change the 
 ## 📐 GridColumn
 
 An `Element` whose properties are all bindable. A change is shown in every grid that uses the column, and the callbacks receive the column that the application defined.  
-The column is not in the element tree, so it does not inherit a `BindingContext`: set the `Source` of the binding or the `BindingContext` of the column. For the same reason a color set with `DynamicResource` or `AppThemeBinding` keeps its first value when the theme changes.  
+The column is not in the element tree, so it does not inherit a `BindingContext`: set the `Source` of the binding or the `BindingContext` of the column. For the same reason `DynamicResource` finds only the resources of the application, and a color set with `DynamicResource` or `AppThemeBinding` keeps its first value when the theme changes.  
 In `ColumnDefinitions`, a `Key` changed to an empty one or to the key of another column throws `ArgumentException`, and one that `ValueAccessors` does not know throws `InvalidOperationException`; the previous key is kept.  
 While the grid is detached from the page, changes of its columns are not followed or checked; they are shown when it is attached again, and a key that cannot be used throws there.  
 
