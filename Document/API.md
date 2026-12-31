@@ -9,7 +9,7 @@
 | `ItemsSource` | `IEnumerable?` | `null` | ✓ | Rows; an `IGridDataView` is used as is, other sources are wrapped in an owned `GridDataView<object>`. Each row must be an object of a reference type; `null` and a value type throw `ArgumentException`, and the same object can be used for more than one row |
 | `DataView` | `IGridDataView?` | | | Data view that owns rows, selection and sort state |
 | `ColumnDefinitions` | `GridColumnCollection` | | | All definitions including hidden columns, declared as XAML content |
-| `ValueAccessors` | `IGridValueAccessorProvider?` | `null` | ✓ | Resolves the accessor of columns declared without one by `Key`. The definitions are not changed, so the provider can be replaced and the definitions can be used in other grids. A key it does not know throws `InvalidOperationException` |
+| `ValueAccessors` | `IGridValueAccessorProvider?` | `null` | ✓ | Resolves the accessor of columns declared without one by `Key`, with `GetValueAccessor(key)`. The definitions are not changed, so the provider can be replaced and the definitions can be used in other grids. A key it does not know throws `InvalidOperationException` |
 | `ColumnStates` | `IReadOnlyList<GridColumnState>` | `[]` | ✓ TwoWay | Visibility, order and saved width of all columns; a dragged width is saved here instead of the definition, the normalized value is written back and `null` restores the defaults including the declared widths |
 | `FrozenColumnCount` | `int` | `0` | ✓ | Leading columns that stay in place while the others scroll; when they do not fit, only the leading columns whose total width is less than the body stay frozen and the value is kept. A negative value throws `ArgumentOutOfRangeException` |
 | `SortOrders` | `IReadOnlyList<GridSortOrder>` | `[]` | ✓ TwoWay | Sort keys and directions; applied to the data view and written back after every sort, an empty list clears the sort and `null` leaves the view unchanged. A newly assigned data view takes over the current sort unless it already has one of its own |
@@ -101,7 +101,7 @@ While the grid is detached from the page, changes of its columns are not followe
 |---|---|---|---|
 | `Key` | `string` | `""` | Unique identifier used by `ColumnStates`, `ValueAccessors` and sorting |
 | `Header` | `string` | `""` | Header text; line breaks (`&#10;` in XAML) split it into lines that are centered and truncated one by one; `null` throws `ArgumentNullException` |
-| `ValueAccessor` | `IGridValueAccessor` | unresolved | Typed getter and optional setter; resolved by `Key` from `ValueAccessors` when omitted, and still unresolved in the definition afterwards; `null` throws `ArgumentNullException` |
+| `ValueAccessor` | `IGridValueAccessor` | unresolved | Typed getter and optional setter: `GetValue(item)`, `SetValue(item, value)`, `CanWrite`, `ItemType` and `ValueType`; resolved by `Key` from `ValueAccessors` when omitted, and still unresolved in the definition afterwards; `null` throws `ArgumentNullException` |
 | `Width` | `GridColumnWidth` | `Auto` | `Auto`, `Absolute(dip)` or `Star(weight)`; in XAML `Auto`, `85`, `*` or `2*` |
 | `MinWidth` | `double` | `40` | Lower bound of the width for `Auto`, `Absolute` and `Star`, saved widths and resizing; a negative or non-finite value throws `ArgumentOutOfRangeException` |
 | `Alignment` | `TextAlignment` | `Start` | Cell text alignment |
@@ -212,6 +212,19 @@ The default colors follow the Material palette: Blue 700 header, Cyan 700 and Or
 | `RowHeaderText` | `Func<GridRowHeaderTextContext, string?>?` | `null` | Row header text by item and selection state; `null` falls back to the row number |
 | `CellColors`, `ColumnHeaderColors`, `RowHeaderColors` | callback | `null` | Per cell and per header colors with the item, column, sort state and default colors in the context |
 
+### Callback contexts
+
+`CellColors`, `ColumnHeaderColors` and `RowHeaderColors` return a `GridColors`, where a `null` color keeps the one of `DefaultColors`.  
+The indexes follow the current display order, and `DefaultColors` already includes the selection and sort colors.  
+
+| Type | Members |
+|---|---|
+| `GridColors` | `TextColor`, `Background` (`Color?`) |
+| `GridCellColorContext` | `Item`, `RowIndex`, `Column`, `ColumnIndex`, `Value`, `IsSelected`, `DefaultColors` |
+| `GridColumnHeaderColorContext` | `Column`, `ColumnIndex`, `SortOrder` (`null` when not sorted), `SortPriority` (`0` for the primary key, `-1` when not sorted), `DefaultColors` |
+| `GridRowHeaderColorContext` | `Item`, `RowIndex`, `IsSelected`, `DefaultColors` |
+| `GridRowHeaderTextContext` | `Item`, `RowIndex`, `IsSelected` |
+
 ### ClamGridThemes
 
 The library ships a `ResourceDictionary` whose keyed style carries both themes with `{AppThemeBinding}`, so merging it once is enough.  
@@ -245,10 +258,72 @@ The library ships a `ResourceDictionary` whose keyed style carries both themes w
 | `RegisterSort(key, selector, comparer)`, `RegisterComparer(key, comparison)`, `SetSortCallback(keys, callback)` | Sort key registration; the callback variant delegates the sorting itself, for example to a database query |
 | `SortBy(key, cycle)`, `RestoreSortOrders(orders)` | Sort by a key following a `GridSortCycle` (ascending then descending when omitted) and restore a saved sort state |
 | `SetSource(rows)`, `Refresh()`, `Suspend()` / `Resume()` | Replace the rows, rebuild them or batch changes; the selection keeps every row whose key is still there, so reloading the rows as new instances of the same keys keeps it. When `SetSource` throws because the rows or the filter fail, the previous rows stay in use |
-| `Changed`, `SelectionChanged`, `SortRequested`, `SortChanged`, `SortFailed` | Events with the same meaning as on the view |
+| `Items`, `GetRowKey(rowIndex)`, `IndexOfKey(key)`, `IsSelected(rowIndex)`, `CanSort(key)` | Rows in display order and lookups; `IndexOfKey` returns `-1` for a key without a shown row |
+| `RowKeyComparer`, `Version`, `ResetVersion` | Comparer of the row keys, a number that grows with every change of the rows, and its value at the last reset |
+| `ClearSortCallback()`, `CancelPendingSort()` | Return to the registered comparers, and drop the sort that is running |
+| `Changed` | `GridDataChangedEventArgs` for every change of the rows, the order or the selection |
+| `SelectionChanged`, `SortRequested`, `SortChanged`, `SortFailed` | Events with the same meaning as on the view |
+| `PropertyChanged`, `CollectionChanged` | Notifications for bindings; `CollectionChanged` is always a `Reset` |
 
 The data view belongs to the thread that created it, and that is where the bound collection has to be changed as well; the members that change it throw `InvalidOperationException` when they are called from another thread and `ObjectDisposedException` after `Dispose()`.  
 A change made from inside one of its own events is refused as well: most members throw `InvalidOperationException`, while `SetSelectedKeys` returns `false` and `RestoreSortOrders` returns a `Rejected` result. Defer it until the notification returns.  
+
+`SetSortCallback` takes a `GridSortCallback<T>`, `(rows, orders) => sorted rows`: it receives a copy of the rows and the sort orders with the primary key first, and returns every row exactly once.  
+
+`GridRowMover<T>(source, view)` is the `IGridRowMover` for an `ObservableCollection<T>`: `CanMove` is `true` while the rows are neither sorted nor filtered, and `Move(rowKey, targetIndex)` moves the row in the collection.  
+
+### GridSortResult
+
+The result of `SortBy`, `SortByColumn` and `RestoreSortOrders`, which takes `GridSortOrder(key, descending)` entries with `Key` and `Descending`.  
+
+| Name | Type | Description |
+|---|---|---|
+| `Status` | `GridSortStatus` | Outcome of the sort |
+| `IgnoredKeys` | `IReadOnlyList<string>` | Keys that are not registered and were left out |
+| `Error` | `Exception?` | Error of a `Failed` sort |
+
+## 📣 Event arguments
+
+`Cancel` stops the operation, and `Handled` skips the command and the default action.  
+
+| Type | Members |
+|---|---|
+| `GridCellEventArgs` | `Hit`, `Position` in DIP, `Item` (`null` for a column header and the corner), `ColumnKey` (`null` for a row header and the corner), `Handled` |
+| `GridCellValueEventArgs` | `Hit`, `Item`, `ColumnKey`, `OldValue`, `NewValue`, `Cancel` |
+| `GridSortRequestedEventArgs` | `Orders`, `Cancel` |
+| `GridSortFailedEventArgs` | `Error` |
+| `GridColumnWidthEventArgs` | `ColumnKey`, `ColumnIndex`, `OldWidth` and `NewWidth` in DIP, `Cancel` |
+| `GridColumnConfigurationEventArgs` | `Columns`, `Orders`, `ColumnKey` of the pressed header, `CreateEditSession()`, `Handled` |
+| `GridRowMoveEventArgs` | `RowKey`, `OldIndex`, `NewIndex`, `Cancel` |
+| `GridFrameEventArgs` | `Milliseconds`, `RenderedCells`, `TextMeasurements`, `Rows` and `Columns` in view, `FrozenColumns`, `ScrollX`, `ScrollY` |
+| `GridDataChangedEventArgs` | `Kind`, `OrderChanged`, `SelectionChanged` |
+
+`GridHit` has `CellType`, `RowIndex`, `ColumnIndex` and `ColumnKey`; an index is `-1` where there is no row or column.  
+`GridIndexRange` has `Start`, `End` (exclusive) and `Count`.  
+
+## 🧭 Enumerations
+
+| Type | Value | Description |
+|---|---|---|
+| `GridSelectionMode` | `None` | No selection |
+| | `SingleToggle` | Up to one row |
+| | `MultipleToggle` | Any number of rows |
+| `GridSortCycle` | `AscendingDescending`, `DescendingAscending` | Switches between the two directions |
+| | `AscendingDescendingNone`, `DescendingAscendingNone` | Removes the key after the second direction |
+| `GridSortStatus` | `Applied` | The rows are sorted |
+| | `Canceled` | `SortRequested` canceled it |
+| | `Rejected` | The key cannot be sorted, or a sort or a notification is running |
+| | `Superseded` | The rows changed or `CancelPendingSort()` was called while it ran |
+| | `Failed` | An error occurred and the previous rows are kept |
+| `GridSortMarkPosition` | `Start`, `End` | Place of the sort mark beside the header text |
+| `GridCellType` | `None`, `Cell`, `ColumnHeader`, `RowHeader`, `CornerHeader` | Part of the grid at a position |
+| `GridColumnWidthUnit` | `Auto`, `Absolute`, `Star` | `Unit` of a `GridColumnWidth` |
+| `GridGestureState` | `Idle`, `Pressed`, `Panning`, `LongPressed`, `Resizing`, `RowDragging` | Gesture in progress |
+| | `Blocked` | Ignores the fingers until all of them are lifted |
+| `GridDataChangeKind` | `Reset`, `Refresh` | All rows read again |
+| | `Add`, `Remove`, `Move`, `Replace` | Change of the source collection |
+| | `Item` | Property of a row |
+| | `Sort`, `Selection`, `Filter` | Sort order, selection or selection mode, and filter |
 
 ## 🔤 Fonts
 

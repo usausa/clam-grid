@@ -198,6 +198,40 @@ public sealed class GridDataViewItemChangeTests
     }
 
     [Fact]
+    public void AChangeAfterAComparerIsRegisteredAgainUsesTheNewOne()
+    {
+        // Arrange
+        var rows = CreateRows(0, 1, 2, 3);
+        using var view = CreateView(rows, true);
+        view.SortBy("name");
+        rows[0].Name = 5;
+        view.RegisterComparer("name", static (left, right, _) => right.Name.CompareTo(left.Name));
+
+        // Act
+        rows[1].Name = 4;
+
+        // Assert
+        Assert.Equal([rows[0], rows[1], rows[3], rows[2]], view);
+    }
+
+    [Fact]
+    public void AChangeAfterAnotherSortUsesTheNewOrders()
+    {
+        // Arrange
+        var rows = new ObservableCollection<Row>(Enumerable.Range(0, 4).Select(static x => new Row(x) { Name = x, Group = x }));
+        using var view = CreateView(rows, true);
+        view.SortBy("name");
+        rows[0].Name = -1;
+        view.RestoreSortOrders([new GridSortOrder("group")]);
+
+        // Act
+        rows[0].Name = 9;
+
+        // Assert
+        Assert.Equal(rows, view);
+    }
+
+    [Fact]
     public void AFilterWhoseReadRaisesANotificationIsApplied()
     {
         // Arrange

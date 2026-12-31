@@ -32,6 +32,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     private bool pendingReset;
     private bool sourcePending;
     private bool rebuildPending;
+    private (Func<T, T, bool, int> Comparison, bool Descending)[]? rowComparisons;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -270,6 +271,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(comparison);
         comparers[key] = comparison;
+        rowComparisons = null;
         Version++;
     }
 
@@ -587,7 +589,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
             return SortWithCallback(rows, orders, callback);
         }
 
-        var comparisons = orders.Select(order => (Comparison: comparers[order.Key], order.Descending)).ToArray();
+        var comparisons = CreateComparisons(orders);
         var positions = Enumerable.Range(0, rows.Length).ToArray();
         Array.Sort(positions, (left, right) =>
         {
@@ -604,6 +606,9 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         });
         return positions.Select(index => rows[index]).ToArray();
     }
+
+    private (Func<T, T, bool, int> Comparison, bool Descending)[] CreateComparisons(IReadOnlyList<GridSortOrder> orders) =>
+        orders.Select(order => (comparers[order.Key], order.Descending)).ToArray();
 
 #pragma warning disable CA1031
     private static T[] SortWithCallback(T[] rows, IReadOnlyList<GridSortOrder> orders, GridSortCallback<T> callback)
@@ -800,6 +805,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         if (orders is not null)
         {
             SortOrders = orders;
+            rowComparisons = null;
         }
 
         Version++;
@@ -1025,13 +1031,16 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
                 return false;
             }
 
-            if (!AreOtherRowsOrdered(position))
+            rowComparisons ??= CreateComparisons(SortOrders);
+            var above = new RowComparer(rowComparisons, -1);
+            if (!AreOtherRowsOrdered(position, above))
             {
                 return false;
             }
 
-            shown = (index, FindPlace(items, index));
-            row = filtered ? (position, FindPlace(allRows, position)) : shown;
+            var below = new RowComparer(rowComparisons, 1);
+            shown = (index, FindPlace(items, index, above, below));
+            row = filtered ? (position, FindPlace(allRows, position, above, below)) : shown;
             return version == Version;
         }
         catch (InvalidOperationException)
@@ -1044,9 +1053,8 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
     }
 
-    private bool AreOtherRowsOrdered(int index)
+    private bool AreOtherRowsOrdered(int index, RowComparer above)
     {
-        var comparer = new RowComparer(this, -1);
         var previous = index == 0 ? 1 : 0;
         for (var i = previous + 1; i < allRows.Length; i++)
         {
@@ -1055,7 +1063,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
                 continue;
             }
 
-            if (~Array.BinarySearch(allRows, previous, 1, allRows[i], comparer) == previous)
+            if (~Array.BinarySearch(allRows, previous, 1, allRows[i], above) == previous)
             {
                 return false;
             }
@@ -1066,7 +1074,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         return true;
     }
 
-    private int FindPlace(T[] rows, int index)
+    private static int FindPlace(T[] rows, int index, RowComparer above, RowComparer below)
     {
         if (index < 0)
         {
@@ -1074,13 +1082,11 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
 
         var row = rows[index];
-        var above = new RowComparer(this, -1);
         if ((index > 0) && (~Array.BinarySearch(rows, index - 1, 1, row, above) < index))
         {
             return ~Array.BinarySearch(rows, 0, index - 1, row, above);
         }
 
-        var below = new RowComparer(this, 1);
         return ~Array.BinarySearch(rows, index + 1, rows.Length - index - 1, row, below) - 1;
     }
 
@@ -1193,14 +1199,13 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
     }
 
-    private sealed class RowComparer(GridDataView<T> view, int tie) : IComparer<T>
+    private sealed class RowComparer((Func<T, T, bool, int> Comparison, bool Descending)[] comparisons, int tie) : IComparer<T>
     {
         public int Compare(T? x, T? y)
         {
-            for (var i = 0; i < view.SortOrders.Count; i++)
+            foreach (var entry in comparisons)
             {
-                var order = view.SortOrders[i];
-                var result = view.comparers[order.Key](x!, y!, order.Descending);
+                var result = entry.Comparison(x!, y!, entry.Descending);
                 if (result != 0)
                 {
                     return result;
