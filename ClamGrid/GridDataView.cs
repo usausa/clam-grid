@@ -28,6 +28,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     private bool synchronizing;
     private bool publishing;
     private GridDataChangeKind? pendingChange;
+    private T? pendingItem;
     private bool pendingReset;
     private bool sourcePending;
 
@@ -94,7 +95,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         }
     }
 
-    // Rows the predicate rejects are hidden and lose their selection; it runs again on every source and row change
+    // Rows the predicate rejects are hidden and lose their selection; it runs again on every source change, and for the changed row on a row change
     public Func<T, bool>? Filter
     {
         get;
@@ -936,6 +937,7 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
     {
         RequireAccess();
         Version++;
+        pendingItem = pendingChange is null ? sender as T : null;
         pendingChange ??= GridDataChangeKind.Item;
         DrainChanges();
     }
@@ -950,10 +952,126 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         if (pendingChange is { } kind)
         {
             var reset = pendingReset;
+            var item = kind == GridDataChangeKind.Item ? pendingItem : null;
             pendingChange = null;
+            pendingItem = null;
             pendingReset = false;
-            Synchronize(reset ? GridDataChangeKind.Reset : kind);
+            if ((item is null) || !TryUpdateItem(item))
+            {
+                Synchronize(reset ? GridDataChangeKind.Reset : kind);
+            }
         }
+    }
+
+    private bool TryUpdateItem(T item)
+    {
+        if (sourcePending || (repeatedRows.Count > 0) || ((sortCallback is not null) && (SortOrders.Count > 0)) || !TryFindPlace(item, out var row, out var shown))
+        {
+            return false;
+        }
+
+        var filtered = !ReferenceEquals(allRows, items);
+        allRows = MoveItem(allRows, row);
+        items = filtered ? MoveItem(items, shown) : allRows;
+        if (shown.From != shown.To)
+        {
+            Items = Array.AsReadOnly(items);
+            keys = MoveItem(keys, shown);
+            for (var i = Math.Min(shown.From, shown.To); i <= Math.Max(shown.From, shown.To); i++)
+            {
+                indices[keys[i]] = i;
+            }
+        }
+
+        Version++;
+        Publish(new GridDataChangedEventArgs(GridDataChangeKind.Item, shown.From != shown.To, false));
+        return true;
+    }
+
+    private bool TryFindPlace(T item, out (int From, int To) row, out (int From, int To) shown)
+    {
+        row = default;
+        shown = default;
+        synchronizing = true;
+        try
+        {
+            var version = Version;
+            var key = keySelector is null ? item : keysByItem.GetValueOrDefault(item);
+            if ((key is null) || ((keySelector is not null) && !RowKeyComparer.Equals(key, keySelector(item))))
+            {
+                return false;
+            }
+
+            var index = indices.GetValueOrDefault(key, -1);
+            if ((Filter is { } filter) && (filter(item) != (index >= 0)))
+            {
+                return false;
+            }
+
+            shown = (index, FindPlace(items, index));
+            row = shown;
+            if (!ReferenceEquals(allRows, items) && (SortOrders.Count > 0))
+            {
+                var position = Array.FindIndex(allRows, x => ReferenceEquals(x, item));
+                if ((keySelector is null) && (Array.FindLastIndex(allRows, x => ReferenceEquals(x, item)) != position))
+                {
+                    return false;
+                }
+
+                row = (position, FindPlace(allRows, position));
+            }
+
+            return version == Version;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        finally
+        {
+            synchronizing = false;
+        }
+    }
+
+    private int FindPlace(T[] rows, int index)
+    {
+        if ((SortOrders.Count == 0) || (index < 0))
+        {
+            return index;
+        }
+
+        var row = rows[index];
+        var above = new RowComparer(this, -1);
+        if ((index > 0) && (~Array.BinarySearch(rows, index - 1, 1, row, above) < index))
+        {
+            return ~Array.BinarySearch(rows, 0, index - 1, row, above);
+        }
+
+        var below = new RowComparer(this, 1);
+        return ~Array.BinarySearch(rows, index + 1, rows.Length - index - 1, row, below) - 1;
+    }
+
+    private static TItem[] MoveItem<TItem>(TItem[] source, (int From, int To) place)
+    {
+        var (from, to) = place;
+        if (from == to)
+        {
+            return source;
+        }
+
+        var result = new TItem[source.Length];
+        source.CopyTo(result, 0);
+        if (from < to)
+        {
+            Array.Copy(source, from + 1, result, from, to - from);
+        }
+        else
+        {
+            Array.Copy(source, to, result, to + 1, from - to);
+        }
+
+        result[to] = source[from];
+        return result;
     }
 
     internal void Connect()
@@ -1039,6 +1157,24 @@ public sealed class GridDataView<T> : IReadOnlyList<T>, IGridDataView, INotifyCo
         if (Environment.CurrentManagedThreadId != ownerThread)
         {
             throw new InvalidOperationException("Use the thread that created the data view; dispatch background results to that thread.");
+        }
+    }
+
+    private sealed class RowComparer(GridDataView<T> view, int tie) : IComparer<T>
+    {
+        public int Compare(T? x, T? y)
+        {
+            for (var i = 0; i < view.SortOrders.Count; i++)
+            {
+                var order = view.SortOrders[i];
+                var result = view.comparers[order.Key](x!, y!, order.Descending);
+                if (result != 0)
+                {
+                    return result;
+                }
+            }
+
+            return tie;
         }
     }
 }
