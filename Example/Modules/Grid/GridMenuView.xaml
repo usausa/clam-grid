@@ -33,11 +33,13 @@
                 Style="{StaticResource MenuButton}"
                 Command="{Binding ForwardCommand}"
                 CommandParameter="{x:Static modules:ViewId.GridQuality}"
+                IsVisible="{OnPlatform Default=True, iOS=False}"
                 Text="4.Quality" />
         <Button Grid.Row="4"
                 Style="{StaticResource MenuButton}"
                 Command="{Binding ForwardCommand}"
                 CommandParameter="{x:Static modules:ViewId.GridInput}"
+                IsVisible="{OnPlatform Default=True, iOS=False}"
                 Text="5.Input" />
         <Button Grid.Row="5"
                 Style="{StaticResource MenuButton}"

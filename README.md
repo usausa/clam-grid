@@ -1,10 +1,10 @@
-# ClamGrid - Grid view for .NET MAUI Android
+# ClamGrid - Grid view for .NET MAUI Android and iOS
 
 [![NuGet](https://img.shields.io/nuget/v/ClamGrid.svg)](https://www.nuget.org/packages/ClamGrid/)
 
 ## 🐚 What is this?
 
-A .NET MAUI grid view for Android that draws cells with SkiaSharp.  
+A .NET MAUI grid view for Android and iOS that draws cells with SkiaSharp.  
 Layout, sorting, selection and touch handling run in C#, so the grid stays responsive with tens of thousands of rows.  
 
 | 🖱 Selection and sorting | 🎨 Conditional colors | 🧾 Columns in XAML |

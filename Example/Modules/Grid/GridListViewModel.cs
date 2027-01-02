@@ -405,13 +405,20 @@ public sealed partial class GridListViewModel : AppViewModelBase
         var orders = Rows.SortOrders;
         var header = orders.Count == 0 ? null : Grid.Columns.FirstOrDefault(x => (x.SortKey ?? x.Key) == orders[0].Key)?.Header;
         Status = orders.Count == 0 ? "並べ替えなし" : $"並べ替え {header ?? orders[0].Key} {(orders[0].Descending ? "降順" : "昇順")}";
-        global::Android.Util.Log.Info("ClamGrid.Sort", FormattableString.Invariant($"rows={Rows.Count};elapsed_ms={Stopwatch.GetElapsedTime(sortStarted).TotalMilliseconds:F3};keys={String.Join(',', orders.Select(static x => x.Key))}"));
+        var message = FormattableString.Invariant($"rows={Rows.Count};elapsed_ms={Stopwatch.GetElapsedTime(sortStarted).TotalMilliseconds:F3};keys={String.Join(',', orders.Select(static x => x.Key))}");
+#if ANDROID
+        global::Android.Util.Log.Info("ClamGrid.Sort", message);
+#else
+        Debug.WriteLine(message);
+#endif
     }
 
     private void OnSortFailed(object? sender, GridSortFailedEventArgs e)
     {
         Status = "並べ替え失敗";
+#if ANDROID
         global::Android.Util.Log.Error("ClamGrid.Sort", e.Error.ToString());
+#endif
     }
 
     private void OnFrameRendered(object? sender, GridFrameEventArgs e)
@@ -490,8 +497,13 @@ public sealed partial class GridListViewModel : AppViewModelBase
                 var interval95 = Percentile(intervals);
                 var maxCells = frames.Max(static frame => frame.RenderedCells);
                 var maxMeasurements = frames.Max(static frame => frame.TextMeasurements);
+                var message = FormattableString.Invariant($"rows={count};frames={frames.Count};paint_p95_ms={p95:F3};interval_p95_ms={interval95:F3};max_cells={maxCells};max_text_measurements={maxMeasurements};managed_bytes={GC.GetTotalMemory(false)}");
+#if ANDROID
                 var pss = global::Android.OS.Debug.Pss;
-                global::Android.Util.Log.Info("ClamGrid.Benchmark", FormattableString.Invariant($"rows={count};frames={frames.Count};paint_p95_ms={p95:F3};interval_p95_ms={interval95:F3};max_cells={maxCells};max_text_measurements={maxMeasurements};managed_bytes={GC.GetTotalMemory(false)};pss_kb={pss}"));
+                global::Android.Util.Log.Info("ClamGrid.Benchmark", FormattableString.Invariant($"{message};pss_kb={pss}"));
+#else
+                Debug.WriteLine(message);
+#endif
                 summaries.Add($"{count:N0}行 p95 {p95:F2}ms");
             }
 

@@ -11,7 +11,9 @@ public sealed class GridMenuViewModel : AppViewModelBase
 
     protected override Task OnNotifyBackAsync()
     {
+#if ANDROID
         AndroidHelper.MoveTaskToBack();
+#endif
         return Task.CompletedTask;
     }
 
