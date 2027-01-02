@@ -85,6 +85,8 @@ public partial class ClamGridView
 
     public bool IsInertiaRunning => inertia.IsRunning;
 
+    internal bool AcceptsTouch => !disposed && IsEnabled;
+
     private static double InputTime => Stopwatch.GetTimestamp() * 1000d / Stopwatch.Frequency;
 
     public void CancelInteraction()
@@ -124,7 +126,7 @@ public partial class ClamGridView
 
     private void OnGridTouch(object? sender, SKTouchEventArgs e)
     {
-        if (disposed || !IsEnabled || (Width <= 0) || (Height <= 0) || (CanvasSize.Width <= 0) || (CanvasSize.Height <= 0))
+        if (!AcceptsTouch || (Width <= 0) || (Height <= 0) || (CanvasSize.Width <= 0) || (CanvasSize.Height <= 0))
         {
             return;
         }

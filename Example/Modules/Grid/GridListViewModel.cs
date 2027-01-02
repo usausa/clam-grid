@@ -179,7 +179,7 @@ public sealed partial class GridListViewModel : AppViewModelBase
         if (context.Attribute.IsRestore() && context.Parameter.TryGetColumnStates(out var orders))
         {
             Grid.ColumnStates = orders;
-            columnSettingsStore.Save(ColumnSettingsKey, Grid.ColumnStates!);
+            columnSettingsStore.Save(ColumnSettingsKey, Grid.ColumnStates);
             Status = $"列設定 表示 {Grid.VisibleColumnCount} / {Grid.Columns.Count}列";
         }
 

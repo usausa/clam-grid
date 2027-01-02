@@ -101,7 +101,7 @@ public sealed partial class GridScenarioViewModel : AppViewModelBase
         if (context.Attribute.IsRestore() && context.Parameter.TryGetColumnStates(out var orders) && (Grid is { } grid))
         {
             grid.ColumnStates = orders;
-            columnSettingsStore.Save(ColumnSettingsKey, grid.ColumnStates!);
+            columnSettingsStore.Save(ColumnSettingsKey, grid.ColumnStates);
             UpdateStatus();
         }
 

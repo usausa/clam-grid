@@ -90,17 +90,15 @@ public sealed class GridDataViewItemChangeTests
     {
         // Arrange
         var rows = new ObservableCollection<Row>(Enumerable.Range(0, 1000).Select(static x => new Row(x) { Name = x, Group = 1 }));
-        var read = 0;
-        var compared = 0;
-        var tested = 0;
+        var probe = new Probe();
         using var view = new GridDataView<Row>(rows, x =>
         {
-            read++;
+            probe.Read++;
             return x.Id;
         });
         view.RegisterComparer("name", (left, right, _) =>
         {
-            compared++;
+            probe.Compared++;
             return left.Name.CompareTo(right.Name);
         });
         if (sorted)
@@ -112,19 +110,19 @@ public sealed class GridDataViewItemChangeTests
         {
             view.Filter = x =>
             {
-                tested++;
+                probe.Tested++;
                 return x.Group > 0;
             };
         }
 
-        (read, compared, tested) = (0, 0, 0);
+        (probe.Read, probe.Compared, probe.Tested) = (0, 0, 0);
 
         // Act
         rows[500].Name = 900;
 
         // Assert
-        Assert.Equal((1, filtered ? 1 : 0), (read, tested));
-        Assert.InRange(compared, sorted ? 1 : 0, sorted ? 1050 : 0);
+        Assert.Equal((1, filtered ? 1 : 0), (probe.Read, probe.Tested));
+        Assert.InRange(probe.Compared, sorted ? 1 : 0, sorted ? 1050 : 0);
         Assert.Same(rows[500], view[sorted ? 899 : 500]);
     }
 
@@ -354,18 +352,18 @@ public sealed class GridDataViewItemChangeTests
         var rows = CreateRows(0, 1, 2);
         using var view = CreateView(rows, true);
         view.SortBy("name");
-        var active = false;
+        var probe = new Probe();
         view.Filter = x =>
         {
-            if (active && ReferenceEquals(x, rows[0]))
+            if (probe.Active && ReferenceEquals(x, rows[0]))
             {
-                active = false;
+                probe.Active = false;
                 rows[1].Name = 9;
             }
 
             return true;
         };
-        active = true;
+        probe.Active = true;
 
         // Act
         rows[0].Name = 5;
@@ -424,18 +422,14 @@ public sealed class GridDataViewItemChangeTests
         // Arrange
         var rows = CreateRows(0, 1);
         using var view = CreateView(rows, true);
-        var active = false;
+        var probe = new Probe();
         view.Filter = x =>
         {
-            if (active)
-            {
-                view.ClearSelection();
-            }
-
+            probe.Change?.Invoke();
             return x.Group >= 0;
         };
         view.SetSelected(1, true);
-        active = true;
+        probe.Change = view.ClearSelection;
 
         // Act
         void Change() => rows[0].Name = 5;
@@ -461,7 +455,7 @@ public sealed class GridDataViewItemChangeTests
 
     private static ObservableCollection<Row> CreateRows(params int[] names) => [.. names.Select(static (x, i) => new Row(i) { Name = x })];
 
-    private static GridDataView<Row> CreateView(ObservableCollection<Row> rows, bool keyed)
+    private static GridDataView<Row> CreateView(IEnumerable<Row> rows, bool keyed)
     {
         var view = new GridDataView<Row>(rows, keyed ? static x => x.Id : null);
         view.RegisterSort("name", static x => x.Name);
@@ -472,12 +466,12 @@ public sealed class GridDataViewItemChangeTests
     private static GridSortOrder[] CreateOrders(int kind) => kind switch
     {
         0 => [],
-        1 => [new("name", false)],
+        1 => [new("name")],
         2 => [new("group", true)],
-        _ => [new("group", false), new("name", true)]
+        _ => [new("group"), new("name", true)]
     };
 
-    private static List<Row> Sort(IEnumerable<Row> rows, IReadOnlyList<GridSortOrder> orders)
+    private static List<Row> Sort(IEnumerable<Row> rows, IEnumerable<GridSortOrder> orders)
     {
         var sorted = rows.Order(Comparer<Row>.Create(static (_, _) => 0));
         foreach (var order in orders)
@@ -487,6 +481,19 @@ public sealed class GridDataViewItemChangeTests
         }
 
         return [.. sorted];
+    }
+
+    private sealed class Probe
+    {
+        public int Read { get; set; }
+
+        public int Compared { get; set; }
+
+        public int Tested { get; set; }
+
+        public bool Active { get; set; }
+
+        public Action? Change { get; set; }
     }
 
     private sealed class Sequence(uint seed)

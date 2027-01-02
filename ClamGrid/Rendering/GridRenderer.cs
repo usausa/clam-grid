@@ -1,6 +1,7 @@
 namespace ClamGrid.Rendering;
 
 using System.Globalization;
+using System.Text;
 
 using ClamGrid.Columns;
 using ClamGrid.Layout;
@@ -25,6 +26,9 @@ internal sealed class GridRenderer : IDisposable
     private readonly Dictionary<(bool Descending, int Number), string> headerMarks = [];
     private readonly Dictionary<int, string> rowNumbers = [];
     private RowState[] rowStates = [];
+    private IReadOnlyList<GridArrangedColumn>? resolvedColumns;
+    private IGridDataView? resolvedView;
+    private int resolvedRows;
 
     public int Measurements => fonts.Measurements;
 
@@ -53,22 +57,54 @@ internal sealed class GridRenderer : IDisposable
             var column = columns[columnIndex];
             var mark = GetHeaderMark(column, dataView);
             var width = GetTextLines(column.Header).Max(line => Measure(style.SortMarkPosition == GridSortMarkPosition.End ? line + mark : mark + line, true));
-            if (column.CellPainter is null)
+            if ((column.Width.Unit == GridColumnWidthUnit.Auto) && (column.CellPainter is null))
             {
                 for (var row = 0; row < Math.Min(sampleSize, items.Count); row++)
                 {
-                    var cellWidth = column.IsBoolean ? 24 : MeasureCell(column, FormatCell(column, items[row]));
-                    if (column.Width.Unit == GridColumnWidthUnit.Auto)
-                    {
-                        width = Math.Max(width, cellWidth);
-                    }
+                    width = Math.Max(width, column.IsBoolean ? 24 : MeasureCell(column, FormatCell(column, items[row])));
                 }
             }
 
             specs[columnIndex] = new GridColumnWidthSpec(column.Width, column.MinWidth, width + (style.HorizontalPadding * 2));
         }
 
+        if ((style.RowHeight is null) || (style.ColumnHeadersVisible && (style.HeaderHeight is null)))
+        {
+            ResolveCellFonts(columns, items, sampleSize, dataView);
+        }
+
         return GridColumnSizer.Resolve(specs, availableWidth);
+    }
+
+    // Finds the fallback fonts of the columns that are not measured, once for each sample row, so the automatic heights do not change after rendering
+    private void ResolveCellFonts(IReadOnlyList<GridArrangedColumn> columns, IReadOnlyList<object> items, int sampleSize, IGridDataView? dataView)
+    {
+        var count = Math.Min(sampleSize, items.Count);
+        var start = ReferenceEquals(resolvedColumns, columns) && ReferenceEquals(resolvedView, dataView) ? Math.Min(resolvedRows, count) : 0;
+        resolvedColumns = columns;
+        resolvedView = dataView;
+        resolvedRows = count;
+        if (start == count)
+        {
+            return;
+        }
+
+        foreach (var column in columns)
+        {
+            if ((column.Width.Unit == GridColumnWidthUnit.Auto) || column.IsBoolean || (column.CellPainter is not null))
+            {
+                continue;
+            }
+
+            for (var row = start; row < count; row++)
+            {
+                var text = FormatCell(column, items[row]);
+                if (!Ascii.IsValid(text))
+                {
+                    MeasureCell(column, text);
+                }
+            }
+        }
     }
 
     // Text lines with the vertical padding; a single line gives the automatic row height

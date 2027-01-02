@@ -32,7 +32,7 @@
 | `CellValueChangedCommand` | `ICommand?` | `null` | ✓ | Runs after `CellValueChanged` with `GridCellValueEventArgs` |
 | `ColumnWidthChangedCommand` | `ICommand?` | `null` | ✓ | Runs after `ColumnWidthChanged` with `GridColumnWidthEventArgs` |
 | `RowMovedCommand` | `ICommand?` | `null` | ✓ | Runs after `RowMoved` with `GridRowMoveEventArgs` |
-| `AutoMeasureRowLimit` | `int` | `32` | | Rows measured for `Auto` width columns |
+| `AutoMeasureRowLimit` | `int` | `32` | | Rows measured for `Auto` width columns, and read once in the other columns to find the fallback fonts of the automatic heights |
 | `ScrollX`, `ScrollY` | `double` | | | Scroll offsets in DIP |
 | `InputState` | `GridGestureState` | | | Current gesture state |
 | `IsInertiaRunning` | `bool` | | | Inertial scrolling in progress |

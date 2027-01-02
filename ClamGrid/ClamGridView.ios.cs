@@ -4,6 +4,8 @@ using ClamGrid.Platform;
 
 public partial class ClamGridView
 {
+    static ClamGridView() => GridCanvasView.Register();
+
     partial void AttachPlatform()
     {
         if (!disposed && (Handler?.PlatformView is UIKit.UIView view))

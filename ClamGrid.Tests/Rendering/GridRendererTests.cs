@@ -288,6 +288,63 @@ public sealed class GridRendererTests
     }
 
     [Fact]
+    public void FixedWidthCellsAreReadOnceForTheSampleRows()
+    {
+        // Arrange
+        var reads = 0;
+        var column = new GridColumn("id", "ID", new GridValueAccessor<Item, int>(x =>
+        {
+            reads++;
+            return x.Id;
+        })) { Width = GridColumnWidth.Absolute(150) };
+        GridArrangedColumn[] columns = [column.Arrange()];
+        using var renderer = new GridRenderer(new GridStyle());
+
+        // Act & Assert
+        renderer.MeasureColumns(columns, CreateItems(3), 300, 10, null);
+        Assert.Equal(3, reads);
+        renderer.MeasureColumns(columns, CreateItems(3), 200, 10, null);
+        Assert.Equal(3, reads);
+        renderer.MeasureColumns(columns, CreateItems(5), 300, 10, null);
+        Assert.Equal(5, reads);
+        renderer.MeasureColumns(columns, CreateItems(20), 300, 10, null);
+        Assert.Equal(10, reads);
+        renderer.MeasureColumns(columns, [], 300, 10, null);
+        renderer.MeasureColumns(columns, CreateItems(2), 300, 10, null);
+        Assert.Equal(12, reads);
+        renderer.MeasureColumns([column.Arrange()], CreateItems(2), 300, 10, null);
+        Assert.Equal(14, reads);
+        using var view = new GridDataView<Item>(CreateItems(2));
+        renderer.MeasureColumns([column.Arrange()], view.Items, 300, 10, view);
+        Assert.Equal(16, reads);
+    }
+
+    [Fact]
+    public void FixedWidthCellsAreNotReadWhenTheHeightsAreSet()
+    {
+        // Arrange
+        var reads = 0;
+        GridArrangedColumn[] columns =
+        [
+            new GridColumn("id", "ID", new GridValueAccessor<Item, int>(x =>
+            {
+                reads++;
+                return x.Id;
+            })) { Width = GridColumnWidth.Absolute(150) }.Arrange()
+        ];
+        using var both = new GridRenderer(new GridStyle { RowHeight = 40, HeaderHeight = 40 });
+        using var noHeader = new GridRenderer(new GridStyle { RowHeight = 40, ColumnHeadersVisible = false });
+        using var autoHeader = new GridRenderer(new GridStyle { RowHeight = 40 });
+
+        // Act & Assert
+        both.MeasureColumns(columns, CreateItems(3), 300, 10, null);
+        noHeader.MeasureColumns(columns, CreateItems(3), 300, 10, null);
+        Assert.Equal(0, reads);
+        autoHeader.MeasureColumns(columns, CreateItems(3), 300, 10, null);
+        Assert.Equal(3, reads);
+    }
+
+    [Fact]
     public void IntegerTextCellsAddNoAllocationPerFrame()
     {
         // Arrange
