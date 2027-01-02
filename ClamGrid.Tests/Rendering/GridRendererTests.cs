@@ -266,6 +266,27 @@ public sealed class GridRendererTests
         Assert.Equal(after, renderer.AutoRowHeight);
     }
 
+    [Theory]
+    [InlineData("日本語")]
+    [InlineData("🔥")]
+    public void AutoRowHeightDoesNotChangeAfterRenderingFixedWidthCells(string format)
+    {
+        // Arrange
+        var items = CreateItems(3);
+        using var renderer = new GridRenderer(new GridStyle());
+        using var bitmap = new SKBitmap(300, 200);
+        using var canvas = new SKCanvas(bitmap);
+        GridArrangedColumn[] columns = [new GridColumn("id", "ID", new GridValueAccessor<Item, int>(static x => x.Id)) { Width = GridColumnWidth.Absolute(150), Format = format }.Arrange()];
+        renderer.MeasureColumns(columns, items, 300, 3, null);
+        var measured = renderer.AutoRowHeight;
+
+        // Act
+        renderer.Render(canvas, CreateLayout(items), columns, items, null, false);
+
+        // Assert
+        Assert.Equal(measured, renderer.AutoRowHeight);
+    }
+
     [Fact]
     public void IntegerTextCellsAddNoAllocationPerFrame()
     {

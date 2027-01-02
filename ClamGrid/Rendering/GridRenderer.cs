@@ -53,11 +53,15 @@ internal sealed class GridRenderer : IDisposable
             var column = columns[columnIndex];
             var mark = GetHeaderMark(column, dataView);
             var width = GetTextLines(column.Header).Max(line => Measure(style.SortMarkPosition == GridSortMarkPosition.End ? line + mark : mark + line, true));
-            if ((column.Width.Unit == GridColumnWidthUnit.Auto) && (column.CellPainter is null))
+            if (column.CellPainter is null)
             {
                 for (var row = 0; row < Math.Min(sampleSize, items.Count); row++)
                 {
-                    width = Math.Max(width, column.IsBoolean ? 24 : MeasureCell(column, FormatCell(column, items[row])));
+                    var cellWidth = column.IsBoolean ? 24 : MeasureCell(column, FormatCell(column, items[row]));
+                    if (column.Width.Unit == GridColumnWidthUnit.Auto)
+                    {
+                        width = Math.Max(width, cellWidth);
+                    }
                 }
             }
 
