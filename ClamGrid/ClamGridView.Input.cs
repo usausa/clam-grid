@@ -110,7 +110,7 @@ public partial class ClamGridView
             InvalidateLayout();
         }
 
-        InvalidateSurface();
+        InvalidateCanvas();
         return true;
     }
 
@@ -120,7 +120,7 @@ public partial class ClamGridView
         if (grid.BeginChange())
         {
             grid.CancelInput();
-            grid.InvalidateSurface();
+            grid.InvalidateCanvas();
         }
     }
 
@@ -325,7 +325,7 @@ public partial class ClamGridView
             lastInputTick = now;
             ScrollCore(ScrollX, ScrollY + (GridRowDragLayout.GetScrollVelocity(dragLayout, dragPoint) * elapsed));
             dragInsertion = GridRowDragLayout.GetInsertionIndex(dragLayout, dragPoint.Y);
-            InvalidateSurface();
+            InvalidateCanvas();
             return;
         }
 
@@ -381,6 +381,13 @@ public partial class ClamGridView
         ClearRowDrag();
         SetParentIntercept(true);
     }
+
+    internal bool IsPullFromTop(double x, double y) =>
+        (gesture.State is GridGestureState.Pressed or GridGestureState.Panning) &&
+        (resizeColumn < 0) &&
+        (dragRowKey is null) &&
+        (ScrollY <= 0) &&
+        (y > Math.Abs(x) * 1.5);
 
     private void CancelTargetInput()
     {

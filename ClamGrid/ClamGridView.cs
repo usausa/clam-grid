@@ -219,7 +219,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         }
 
         AttachPlatform();
-        InvalidateSurface();
+        InvalidateCanvas();
         if (!disposed)
         {
             PublishDetachedChanges();
@@ -242,7 +242,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         if (propertyName is nameof(BackgroundColor))
         {
             RefreshStyle();
-            InvalidateSurface();
+            InvalidateCanvas();
         }
     }
 
@@ -565,7 +565,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         EnsureLayout();
         if (CurrentLayout?.ScrollTo(x, y) ?? false)
         {
-            InvalidateSurface();
+            InvalidateCanvas();
         }
     }
 
@@ -587,7 +587,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
             return false;
         }
 
-        InvalidateSurface();
+        InvalidateCanvas();
         return true;
     }
 
@@ -717,7 +717,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
         var grid = (ClamGridView)bindable;
         if (grid.BeginChange())
         {
-            grid.InvalidateSurface();
+            grid.InvalidateCanvas();
         }
     }
 
@@ -804,7 +804,7 @@ public partial class ClamGridView : SKCanvasView, IDisposable
 
         PublishSelectionMode();
         NotifyDataProperties();
-        InvalidateSurface();
+        InvalidateCanvas();
         if (e.SelectionChanged)
         {
             PublishSelectedKeys();
@@ -838,10 +838,18 @@ public partial class ClamGridView : SKCanvasView, IDisposable
 
     private void OnUnloaded(object? sender, EventArgs e) => CancelInput(true);
 
+    private void InvalidateCanvas()
+    {
+        if (Handler?.PlatformView is not null)
+        {
+            InvalidateSurface();
+        }
+    }
+
     private void InvalidateLayout()
     {
         layoutDirty = true;
-        InvalidateSurface();
+        InvalidateCanvas();
     }
 
     private void EnsureLayout()

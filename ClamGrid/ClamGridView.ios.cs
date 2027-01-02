@@ -10,7 +10,7 @@ public partial class ClamGridView
     {
         if (!disposed && (Handler?.PlatformView is UIKit.UIView view))
         {
-            platform = new GridPlatformBridge(view, () => CancelInput(true));
+            platform = new GridPlatformBridge(view, () => CancelInput(true), IsPullFromTop);
         }
     }
 }

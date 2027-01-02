@@ -92,7 +92,7 @@ public partial class ClamGridView
 
         if (!disposed)
         {
-            InvalidateSurface();
+            InvalidateCanvas();
             CellValueChanged?.Invoke(this, args);
             ExecuteCommand(CellValueChangedCommand, args);
         }
@@ -119,7 +119,7 @@ public partial class ClamGridView
             dragInsertion = GridRowDragLayout.GetInsertionIndex(layout, point.Y);
         }
 
-        InvalidateSurface();
+        InvalidateCanvas();
         if (!(inputTimer?.IsRunning ?? false))
         {
             StartInputTimer();
@@ -159,7 +159,7 @@ public partial class ClamGridView
             dragRowKey = null;
             dragFrom = -1;
             dragInsertion = -1;
-            InvalidateSurface();
+            InvalidateCanvas();
         }
     }
 

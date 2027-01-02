@@ -152,7 +152,7 @@ public partial class ClamGridView
             Array.Find(visibleColumns, x => ReferenceEquals(x.Definition, column))?.UpdateAppearance();
         }
 
-        InvalidateSurface();
+        InvalidateCanvas();
     }
 
     private void InvalidateColumns()

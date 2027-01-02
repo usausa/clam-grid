@@ -309,7 +309,7 @@ public partial class ClamGridView
         if (grid.BeginChange())
         {
             grid.RefreshStyle();
-            grid.InvalidateSurface();
+            grid.InvalidateCanvas();
         }
     }
 

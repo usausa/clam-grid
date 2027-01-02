@@ -12,17 +12,19 @@ internal sealed class GridPlatformBridge : IGridPlatformBridge
 {
     private readonly UIView view;
     private readonly Action cancel;
+    private readonly Func<double, double, bool> yields;
     private readonly ParentScrollGate gate;
     private readonly PreventionObserver observer;
     private readonly NSObject resignToken;
     private bool disposed;
 
-    public GridPlatformBridge(UIView view, Action cancel)
+    public GridPlatformBridge(UIView view, Action cancel, Func<double, double, bool> yields)
     {
         this.view = view;
         this.cancel = cancel;
+        this.yields = yields;
         var reference = new WeakReference<GridPlatformBridge>(this);
-        gate = new ParentScrollGate();
+        gate = new ParentScrollGate((x, y) => Yields(reference, x, y));
         observer = new PreventionObserver(gate, () => Cancel(reference));
         resignToken = UIApplication.Notifications.ObserveWillResignActive((_, _) => Cancel(reference));
         DispatchQueue.MainQueue.DispatchAsync(Attach);
@@ -57,16 +59,21 @@ internal sealed class GridPlatformBridge : IGridPlatformBridge
         }
     }
 
+    private static bool Yields(WeakReference<GridPlatformBridge> reference, double x, double y) =>
+        reference.TryGetTarget(out var bridge) && bridge.yields(x, y);
+
     private sealed class ParentScrollGate : UIGestureRecognizer
     {
         private const double MovementThreshold = 9;
 
+        private readonly Func<double, double, bool> yields;
         private UITouch? touch;
         private CGPoint origin;
         private bool intercepted;
 
-        public ParentScrollGate()
+        public ParentScrollGate(Func<double, double, bool> yields)
         {
+            this.yields = yields;
             CancelsTouchesInView = false;
             DelaysTouchesEnded = false;
         }
@@ -116,6 +123,11 @@ internal sealed class GridPlatformBridge : IGridPlatformBridge
             if ((Math.Abs(point.X - origin.X) < MovementThreshold) && (Math.Abs(point.Y - origin.Y) < MovementThreshold))
             {
                 return;
+            }
+
+            if (intercepted && yields(point.X - origin.X, point.Y - origin.Y))
+            {
+                intercepted = false;
             }
 
             if (intercepted)

@@ -122,6 +122,88 @@ public sealed class ClamGridViewInputTests
     }
 
     [Fact]
+    public void ClosingDuringAResizeCancelsIt()
+    {
+        // Arrange
+        using var view = new GridDataView<Row>(Rows(100));
+        using var grid = CreateGrid(view, 300, 400);
+        var boundary = grid.GetCellBounds(0, 0)!.Value.Right;
+        grid.Press(boundary, 10);
+        grid.Move(boundary + 30, 10);
+
+        // Assert
+        Assert.Equal(GridGestureState.Resizing, grid.InputState);
+
+        // Act
+        ((TestViewHandler)grid.Handler!).PlatformView = null;
+        grid.Handler = null;
+
+        // Assert
+        Assert.Equal(GridGestureState.Idle, grid.InputState);
+    }
+
+    [Fact]
+    public void ClosingDuringARowDragCancelsIt()
+    {
+        // Arrange
+        var rows = new ObservableCollection<Row>(Rows(100));
+        using var view = new GridDataView<Row>(rows);
+        using var grid = CreateGrid(view, 300, 400);
+        grid.RowMover = new GridRowMover<Row>(rows, view);
+        grid.RowHeaderWidth = 48;
+        grid.AllowRowDragging = true;
+        var cell = grid.GetCellBounds(1, 0)!.Value;
+        grid.Press(cell.Left - 10, cell.Center.Y);
+        grid.Move(cell.Left - 10, cell.Center.Y + 60);
+
+        // Assert
+        Assert.Equal(GridGestureState.RowDragging, grid.InputState);
+        Assert.False(grid.IsPullFromTop(0, 10));
+
+        // Act
+        ((TestViewHandler)grid.Handler!).PlatformView = null;
+        grid.Handler = null;
+
+        // Assert
+        Assert.Equal(GridGestureState.Idle, grid.InputState);
+        Assert.Equal(1, rows[1].Value);
+    }
+
+    [Fact]
+    public void OnlyAPullFromTheTopGoesToTheParent()
+    {
+        // Arrange
+        using var view = new GridDataView<Row>(Rows(100));
+        using var grid = CreateGrid(view, 300, 400);
+
+        // Act & Assert
+        Assert.False(grid.IsPullFromTop(0, 10));
+        grid.Press(150, 200);
+        Assert.True(grid.IsPullFromTop(0, 10));
+        Assert.True(grid.IsPullFromTop(6, 10));
+        Assert.False(grid.IsPullFromTop(8, 10));
+        Assert.False(grid.IsPullFromTop(0, -10));
+        grid.Move(150, 210);
+        Assert.True(grid.IsPullFromTop(0, 10));
+        grid.Move(150, 150);
+        Assert.False(grid.IsPullFromTop(0, 10));
+    }
+
+    [Fact]
+    public void APullDuringAResizeStaysInTheGrid()
+    {
+        // Arrange
+        using var view = new GridDataView<Row>(Rows(100));
+        using var grid = CreateGrid(view, 300, 400);
+
+        // Act
+        grid.Press(grid.GetCellBounds(0, 0)!.Value.Right, 10);
+
+        // Assert
+        Assert.False(grid.IsPullFromTop(0, 10));
+    }
+
+    [Fact]
     public void FrozenColumnsThatDoNotFitLetTheOthersScroll()
     {
         // Arrange
